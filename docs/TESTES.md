@@ -5,9 +5,9 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 
 | Suíte | Arquivo | Resultado |
 |---|---|---|
-| Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 26 de 26 |
+| Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 27 de 27 |
 | Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 7 de 7 |
-| Interface no navegador | `tests/interface.e2e.mjs` | 16 de 16 |
+| Interface no navegador | `tests/interface.e2e.mjs` | 17 de 17 |
 | Verificador de acessibilidade axe-core, 12 telas e 2 diálogos, em celular e computador | execução avulsa | 0 violações |
 
 ## Executados
@@ -53,6 +53,15 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 | Marcar item da visita no checklist aparece na Agenda, e o inverso; requisito confirmado na origem sobe o bloco sozinho | interface | aprovado |
 | Faixa de progresso do bloco em Elegibilidade, Cursos, Indicadores, Kanban e Agenda, levando ao bloco aberto | interface | aprovado |
 | Painel, Hoje e relatório executivo exibem o mesmo percentual; item próprio com marcação manual; leitor não marca; PDF gerado | interface | aprovado |
+
+## Planilha geral da visita (02/12/2026)
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| 19 atividades na ordem das abas do arquivo; executor e aprovador distintos; blocos, produto, aceite e vínculos; nenhum CPF no sistema | lógica 11 | aprovado |
+| Blocos preenchidos contam como andamento no checklist; aprovação completa o item | lógica 11 | aprovado |
+| Base antiga recebe as 19 atividades uma única vez, sem duplicar nem perder cartões | interface | aprovado |
+| Quem preenche vê a atividade em Hoje, envia a referência, marca os blocos e a aba vai sozinha para aprovação; Agenda e Checklist refletem | interface | aprovado |
 
 ## Não executados
 

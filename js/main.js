@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { Store } from './store.js';
 import { BackendLocal } from './backend-local.js';
 import { INDICADORES_2017, VERSAO_IAIE } from '../data/iaie-2017.js';
-import { baseInicial } from '../data/seed.js';
+import { baseInicial, CARTOES } from '../data/seed.js';
 import { PAPEIS, podeVerNomes } from './logic/fluxo.js';
 import { $, esc, toast, fmtData, qs, hojeISO, dialogo } from './ui.js';
 import { itensHoje, urgentes, estadoDe, buscar } from './logic/recomendacoes.js';
@@ -163,6 +163,18 @@ document.addEventListener('change', async e => {
 document.addEventListener('keydown', e => { if (e.key === '/' && app.store && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirBusca(); } });
 addEventListener('hashchange', () => { lerHash(); render(); scrollTo(0, 0); });
 
+/** Acrescenta a bases já existentes as atividades de pacotes novos (ex.: planilha da visita), sem tocar no que já existe. */
+async function instalarPacotes() {
+  const s = app.store, faltam = CARTOES.filter(c => c.pacote && !s.get('cartoes', c.id));
+  if (!faltam.length || s.vazio()) return;
+  const local = app.backend.modo === 'local';
+  if (!local && !['gestor', 'admin'].includes(app.perfil()?.papel)) return; // no modo de equipe, entra quando a gestão abrir o sistema
+  try {
+    await s.gravar(faltam.map(c => ({ col: 'cartoes', rec: { ...JSON.parse(JSON.stringify(c)), v: 0 }, acao: 'pacote de atividades', detalhe: c.pacote })), { ignorarPermissao: local });
+    toast(`${faltam.length} atividades novas foram acrescentadas (${faltam[0].frente}).`, 'ok');
+  } catch (e) { console.warn('[integra] pacote não instalado', e); }
+}
+
 // ---------------------------------------------------------------- telas de acesso (modo de equipe)
 function telaAcesso(b, msg = '') {
   $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Acesso da equipe</h2>
@@ -210,6 +222,7 @@ async function iniciar() {
       return;
     }
   }
+  await instalarPacotes();
   if (backend.recuperado) toast('Os dados locais estavam ilegíveis. Uma cópia foi preservada neste navegador e a base inicial foi recarregada.', 'erro');
   app.store.on(() => { if (!document.querySelector('dialog[open]')) render(); else app.pendenteRender = true; });
   document.addEventListener('dlg-fechado', () => { if (app.pendenteRender && !document.querySelector('dialog[open]')) { app.pendenteRender = false; render(); } });

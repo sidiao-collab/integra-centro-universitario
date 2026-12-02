@@ -295,7 +295,89 @@ const cartoesEspeciais = [
   cartao('SIM-INTERNO', 'Realizar simulado interno da visita e reavaliar os indicadores', { tipo: 'acao', executor: 'coord_acad', aprovador: 'dir_geral', consultados: ['cpa', 'pi'], etapa: 4, frente: 'Simulado e decisão', produto: 'Relatório do simulado com notas justificadas', aceite: 'Todos os indicadores aplicáveis com nota e justificativa de avaliador interno distinto do executor.', decisaoDirecao: true }),
 ];
 
-export const CARTOES = [...cartoesEspeciais, ...cartoesRequisitos, ...cartoesCursos, ...cartoesFrentes, ...cartoesIndicadores];
+// (f) Planilha geral da visita in loco de recredenciamento (modelo recebido em 02/12/2026, em branco).
+// Cada aba vira uma atividade de preenchimento. A planilha preenchida contém nomes e CPF: ela fica no
+// repositório institucional privado; aqui entram só a referência, os totais e a situação de cada aba.
+export const PACOTE_PLANILHA = 'planilha-recredenciamento-2026-12-02';
+const LGPD = 'A aba preenchida contém dados pessoais (nomes, CPF): guarde a planilha apenas no repositório institucional privado. No sistema, registre a referência e, se útil, os totais — nunca cole a lista.';
+const ABA = (n, aba, o) => cartao('PLN-' + String(n).padStart(2, '0'), `Planilha da visita · preencher a aba "${aba}"`, {
+  tipo: 'planilha', frente: 'Planilha geral da visita', ambiente: `Planilha geral de recredenciamento › aba ${aba}`, etapa: o.etapa || 2, prioridade: o.pri || 'media', risco: o.risco || 'medio', critico: !!o.critico,
+  executor: o.exec, aprovador: o.aprov, consultados: o.cons || [], informados: ['coord_acad'].filter(x => x !== o.exec && x !== o.aprov), requisitos: o.req || [], indicadores: o.ind || [],
+  subtarefas: [...o.blocos, 'Conferir com o documento ou sistema de origem', 'Salvar a planilha no repositório privado e enviar a referência como evidência'],
+  produto: `Aba "${aba}" preenchida e conferida na planilha geral (repositório privado)`,
+  aceite: o.aceite || 'Todos os campos em amarelo preenchidos ou justificados; listas padronizadas respeitadas; fórmulas e quadros-resumo sem erro; dados conferidos com a origem e com a data-base.',
+  descricao: `${o.desc} ${o.pessoal === false ? '' : LGPD}${o.nota ? ' Atenção: ' + o.nota : ''}`.trim(),
+});
+const cartoesPlanilha = [
+  ABA(1, 'IDENTIFICAÇÃO', { exec: 'pi', aprov: 'dir_geral', req: ['R16'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
+    desc: 'Dados que alimentam os títulos de todas as outras abas: comece por esta.',
+    blocos: ['Mantenedora, CNPJ, IES, código e-MEC, sigla e endereço', 'Organização acadêmica, modalidades e ato institucional em avaliação', 'Nº do processo e-MEC, código da avaliação e vigência do PDI', 'Datas da visita e avaliadores (só após a designação da comissão)', 'Semestres de referência atual e anterior', 'PI, responsável pelo preenchimento e data da última atualização'],
+    nota: 'o índice desta aba cita "CHECKLIST POR EIXO", que não existe no arquivo recebido; no sistema, esse papel é do Checklist geral.' }),
+  ABA(2, 'MANTENEDORA E IES', { exec: 'financeiro', aprov: 'pi', cons: ['dir_adm', 'dir_geral'], req: ['R13', 'R14', 'R15'], critico: true,
+    desc: 'Dados complementares da mantenedora e quadro de dirigentes e responsáveis institucionais.',
+    blocos: ['Dados complementares da mantenedora (7 campos, inclusive situação fiscal e parafiscal)', 'Dirigentes e responsáveis institucionais (10 cargos: titulação, formação, regime)', 'Ato de nomeação de cada dirigente'] }),
+  ABA(3, 'ATOS E INDICADORES', { exec: 'pi', aprov: 'dir_geral', cons: ['secretaria', 'juridico'], req: ['R01', 'R02', 'R08', 'R09'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
+    desc: 'Atos institucionais, CI/CI-EaD/IGC dos últimos ciclos e pendências regulatórias.',
+    blocos: ['Atos institucionais: portaria, D.O.U. e prazo de validade', 'Indicadores institucionais dos últimos ciclos (CI, CI-EaD, IGC faixa e contínuo)', 'Pendências regulatórias (supervisão, protocolo de compromisso): processo, data, situação e providência'] }),
+  ABA(4, 'CURSOS OFERTADOS', { exec: 'secretaria', aprov: 'pi', cons: ['coord_acad'], req: ['R05'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
+    desc: 'Todos os cursos de graduação: grau, modalidade, situação, atos, vagas, matriculados e conceitos.',
+    blocos: ['Lista dos cursos com grau, modalidade e situação', 'Ato de autorização e último ato de reconhecimento/renovação de cada curso', 'Vagas anuais autorizadas e matriculados no semestre atual', 'CC, CPC, Enade e ano de referência', 'Ler os "Pontos de atenção" (cursos sem reconhecimento; CC ou CPC abaixo de 3)'],
+    nota: 'os mesmos dados devem ser lançados na conferência regulatória de cada curso (tela Cursos), que alimenta a contagem dos oito.' }),
+  ABA(5, 'HISTÓRICO DE MATRÍCULAS', { exec: 'secretaria', aprov: 'coord_acad', ind: ['3.11'], pessoal: false,
+    desc: 'Ingressantes, matriculados, concluintes, estrangeiros, bolsistas e vagas ociosas, de 2024/1 a 2026/2.',
+    blocos: ['2024/1 e 2024/2', '2025/1 e 2025/2', '2026/1 e 2026/2', 'Conferir os totais com o Censo da Educação Superior'] }),
+  ABA(6, 'RELAÇÃO DE BOLSAS', { exec: 'nad', aprov: 'dir_adm', cons: ['financeiro'], ind: ['3.11', '3.4', '3.5'],
+    desc: 'Bolsas e incentivos discentes ativos no semestre de referência.',
+    blocos: ['Bolsas ativas: tipo de incentivo e vigência', 'Registrar no sistema apenas o total por tipo de incentivo'] }),
+  ABA(7, 'INICIAÇÃO CIENTÍFICA', { exec: 'nupeex', aprov: 'coord_acad', req: ['R07'], ind: ['3.4', '2.3'], pri: 'alta',
+    desc: 'Projetos de IC por semestre: aluno, forma de incentivo, curso, projeto, orientador com titulação, início e término.',
+    blocos: ['Projetos do semestre atual', 'Projetos do semestre anterior', 'Terceiro quadro da aba (período a confirmar no modelo)', 'Titulação de cada orientador (mestre ou doutor) conferida'] }),
+  ABA(8, 'EXTENSÃO', { exec: 'nupeex', aprov: 'coord_acad', req: ['R06'], ind: ['3.5'], pri: 'alta',
+    desc: 'Projetos de extensão por semestre: aluno, projeto, disciplina e orientador.',
+    blocos: ['Projetos do semestre atual', 'Projetos do semestre anterior', 'Conferir a cobertura das áreas de todos os cursos'] }),
+  ABA(9, 'MONITORIA', { exec: 'coord_acad', aprov: 'dir_acad', cons: ['secretaria'], ind: ['3.1', '3.11'],
+    desc: 'Monitores por semestre: disciplina, professor e tipo de incentivo.',
+    blocos: ['Monitores do semestre atual', 'Monitores do semestre anterior'] }),
+  ABA(10, 'CORPO DOCENTE', { exec: 'pessoas', aprov: 'pi', cons: ['coord_acad', 'secretaria'], req: ['R03', 'R04', 'R10'], ind: ['4.1', '4.2'], pri: 'alta', etapa: 1, critico: true, risco: 'alto',
+    desc: 'Todos os docentes da IES, cada um uma única vez: titulação, regime, vínculo, carga horária, cursos, admissão, plano de carreira e Lattes.',
+    blocos: ['Lista de docentes (cada pessoa uma única vez)', 'Maior titulação e regime de trabalho, pelas listas padronizadas', 'Vínculo, carga horária semanal, cursos em que atua e data de admissão', 'Enquadramento no plano de carreira e link do Lattes', 'Conferir os quadros-resumo de titulação e regime', 'Lançar os totais no censo docente do sistema (Elegibilidade › Corpo docente)'],
+    nota: 'o quadro "Requisitos legais" da aba só calcula para universidade ou centro universitário informados na IDENTIFICAÇÃO; para a transformação pleiteada, valem as frações do sistema (1/5 em tempo integral e 1/3 de mestres e doutores).' }),
+  ABA(11, 'COORDENADORES DE CURSO', { exec: 'coord_acad', aprov: 'dir_acad', cons: ['pessoas'], ind: ['4.5'],
+    desc: 'Coordenadores de todos os cursos: titulação, regime, carga horária, tempo na coordenação e portaria de nomeação.',
+    blocos: ['Coordenador(a) de cada curso, com modalidade', 'Titulação, regime e carga horária semanal', 'Tempo na coordenação e portaria de nomeação'] }),
+  ABA(12, 'TUTORES', { exec: 'ead', aprov: 'coord_acad', cons: ['pessoas'], ind: ['4.4'],
+    desc: 'Corpo de tutores da EaD: titulação, graduação, carga horária, modalidade, regime, vínculo e experiência.',
+    blocos: ['Lista de tutores com titulação e graduação', 'Carga horária, modalidade, regime e vínculo', 'Experiência em tutoria e resumo do Lattes'] }),
+  ABA(13, 'POLOS EAD', { exec: 'ead', aprov: 'pi', cons: ['secretaria'], req: ['R17'], ind: ['2.7', '5.13'], pessoal: false,
+    desc: 'Polos de educação a distância: endereço, código e-MEC, situação, cursos, alunos, tutores e coordenação.',
+    blocos: ['Polos próprios da Integra (ou registro expresso de que não há polos além da sede)', 'Situação, cursos ofertados e número de alunos por polo', 'Conferir o quadro-resumo'],
+    nota: 'a atuação da Integra como polo de cursos de outra IES não entra aqui como polo da Integra.' }),
+  ABA(14, 'EQUIPE MULTIDISCIPLINAR', { exec: 'ead', aprov: 'coord_acad', cons: ['pessoas', 'ti'], ind: ['4.6', '2.6'],
+    desc: 'NEAD e equipe multidisciplinar: 16 funções pré-definidas por etapa (gestão, concepção, produção, disseminação), com as evidências do indicador.',
+    blocos: ['Profissional indicado em cada uma das 16 funções (ou registro de função inexistente)', 'Formação, titulação, vínculo, regime e experiência de cada profissional', 'Conferir o quadro-resumo (pessoas distintas, áreas de formação, etapas)', 'Situação e localização das 7 evidências do indicador'] }),
+  ABA(15, 'TÉCNICO-ADMINISTRATIVO', { exec: 'pessoas', aprov: 'dir_adm', ind: ['4.3'],
+    desc: 'Corpo técnico-administrativo: cargo, setor, escolaridade, formação, vínculo, regime, carga horária e admissão.',
+    blocos: ['Lista de técnicos com cargo e setor (lista padronizada)', 'Escolaridade, formação, vínculo, regime e data de admissão', 'Conferir a distribuição por setor, escolaridade e regime', 'Situação e localização das 7 evidências do corpo técnico-administrativo'] }),
+  ABA(16, 'INFRAESTRUTURA', { exec: 'infra', aprov: 'dir_adm', cons: ['ti', 'biblioteca', 'cpa'], ind: ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7', '5.8', '5.9', '5.11', '5.12'], pri: 'alta', pessoal: false,
+    desc: 'Vinte e dois tipos de espaço: quantidade, área, capacidade, equipamentos, acessibilidade e situação.',
+    blocos: ['Quantidade, área por unidade e capacidade de cada espaço', 'Equipamentos e recursos por espaço', 'Acessibilidade (PcD) e situação (pronto, em adequação, previsto)', 'Conferir o quadro-resumo e a capacidade das salas frente às vagas autorizadas'] }),
+  ABA(17, 'CPA', { exec: 'cpa', aprov: 'dir_geral', ind: ['1.3', '5.8'],
+    desc: 'Composição atual da CPA por segmento (docente/presidência, técnico-administrativo, sociedade civil, discente e tutoria).',
+    blocos: ['Representante de cada um dos cinco segmentos', 'Conferir com o ato de designação vigente'] }),
+  ABA(18, 'AUTOAVALIAÇÃO (CPA)', { exec: 'cpa', aprov: 'dir_geral', cons: ['pi'], ind: ['1.2', '1.3', '1.4', '1.5'], pri: 'alta', pessoal: false,
+    desc: 'Participação por segmento em três ciclos, relatórios postados no e-MEC e ações decorrentes das avaliações.',
+    blocos: ['Participação por segmento: três ciclos de seis segmentos (universo e respondentes)', 'Relatórios de autoavaliação postados no e-MEC (ano-base, tipo, data, protocolo, prazo)', 'Ações decorrentes da autoavaliação e das avaliações externas (fragilidade, eixo, ação, responsável, prazo, evidência)', 'Conferir o quadro "Situação das ações"'] }),
+];
+cartoesPlanilha.push(cartao('PLN-00', 'Planilha da visita · consolidar, revisar e entregar a versão final', {
+  tipo: 'planilha', frente: 'Planilha geral da visita', ambiente: 'Planilha geral de recredenciamento (arquivo completo)', etapa: 3, prioridade: 'alta', critico: true,
+  executor: 'coord_acad', aprovador: 'pi', informados: ['dir_geral'], dependencias: cartoesPlanilha.map(c => c.id),
+  subtarefas: ['Conferir se as 18 abas estão aprovadas', 'Verificar títulos automáticos e fórmulas em todas as abas', 'Conferir coerência entre abas (docentes × coordenadores × tutores; cursos × matrículas)', 'Registrar a data da última atualização na aba IDENTIFICAÇÃO', 'Salvar a versão final no repositório privado e enviar a referência como evidência'],
+  produto: 'Planilha geral da visita in loco, completa e revisada, no repositório privado', aceite: 'As 18 abas aprovadas; nenhuma fórmula com erro; dados coerentes entre abas e com o e-MEC.',
+  descricao: 'Atividade de fechamento: depende das 18 abas. ' + LGPD,
+}));
+cartoesPlanilha.forEach(c => { c.pacote = PACOTE_PLANILHA; });
+
+export const CARTOES = [...cartoesEspeciais, ...cartoesRequisitos, ...cartoesPlanilha, ...cartoesCursos, ...cartoesFrentes, ...cartoesIndicadores];
 
 // ---------------------------------------------------------------- Estado dos indicadores (avaliação interna)
 export const INDICADORES_ESTADO = INDICADORES_2017.map(i => ({

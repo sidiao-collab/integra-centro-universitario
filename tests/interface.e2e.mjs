@@ -297,8 +297,8 @@ await caso('checklist geral: porcentagem por bloco e geral, correlacionada às t
   const c4 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c4.newPage());
   const pct = () => pg.evaluate(async () => { const m = await import('./js/logic/checklist.js'), r = await import('./js/logic/recomendacoes.js'); const c = m.montarChecklist(r.estadoDe(globalThis.__app.store), globalThis.__app.cat, globalThis.__app.versao); return { geral: c.pct, total: c.total, visita: c.grupos.find(g => g.id === 'visita'), eleg: c.grupos.find(g => g.id === 'elegibilidade').pct }; });
   await pg.goto(BASE + '#/checklist'); await pg.waitForSelector('.check-topo');
-  assert.match(await pg.locator('.check-pct').innerText(), /^0%\s+da preparação concluída · 0,48 de 119 itens/);
-  assert.equal(await pg.locator('.check-resumo .tile').count(), 11); assert.equal(await pg.locator('.check-grupo').count(), 11);
+  assert.match(await pg.locator('.check-pct').innerText(), /^0%\s+da preparação concluída · 0,48 de 138 itens/);
+  assert.equal(await pg.locator('.check-resumo .tile').count(), 12); assert.equal(await pg.locator('.check-grupo').count(), 12);
   assert.equal(await pg.locator('progress.prog').first().getAttribute('value'), '0');
   // marcar um item da visita AQUI aparece em Agenda e visita (mesmo registro)
   await pg.locator('.check-resumo .tile', { hasText: 'Preparação da visita' }).click();
@@ -320,7 +320,7 @@ await caso('checklist geral: porcentagem por bloco e geral, correlacionada às t
   assert.equal(await pg.locator('#g-elegibilidade input[type=checkbox]').count(), 0, 'itens lidos de outras telas não têm caixa para marcar aqui');
   // item próprio, com marcação manual
   await pg.locator('button[data-a="novo-item"]').click(); await pg.locator('dialog[open] [name=titulo]').fill('Ensaio geral com a comissão interna (fictício)'); await enviarForm(pg);
-  await pg.waitForSelector('#g-proprios'); const antes = await pct(); assert.equal(antes.total, 120);
+  await pg.waitForSelector('#g-proprios'); const antes = await pct(); assert.equal(antes.total, 139);
   await pg.locator('.check-resumo .tile', { hasText: 'Itens próprios' }).click(); await pg.locator('#g-proprios input[data-ac="check-proprio"]').check();
   await pg.waitForSelector('#g-proprios .check-g-pct:has-text("100%")'); assert.ok((await pct()).geral >= antes.geral);
   // Painel, Hoje e relatório executivo mostram o mesmo número
@@ -332,6 +332,32 @@ await caso('checklist geral: porcentagem por bloco e geral, correlacionada às t
   await pg.selectOption('select[data-ac="trocar-perfil"]', 'rep_discente'); await pg.goto(BASE + '#/checklist?g=visita'); await pg.waitForSelector('#g-visita details[open]');
   assert.equal(await pg.locator('#g-visita input[data-ac="agenda-check"]:not([disabled])').count(), 0); assert.equal(await pg.locator('button[data-a="novo-item"]').count(), 0);
   await pg.emulateMedia({ media: 'print' }); const pdf = await pg.pdf({ preferCSSPageSize: true }); await writeFile(join(SAIDA, 'checklist-geral.pdf'), pdf); assert.ok(pdf.length > 8000); await c4.close();
+});
+
+await caso('planilha da visita: as abas entram como atividades (inclusive em base antiga) e o preenchimento sobe o checklist', async () => {
+  const c5 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c5.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo');
+  // simula um navegador que já usava a versão anterior (sem as atividades da planilha)
+  await pg.evaluate(() => { const k = 'integra-cu:projeto:v1', s = JSON.parse(localStorage.getItem(k)); s.cartoes = s.cartoes.filter(c => c.tipo !== 'planilha'); localStorage.setItem(k, JSON.stringify(s)); });
+  await pg.reload(); await pg.waitForSelector('.aviso-ok:has-text("19 atividades novas")');
+  assert.equal(await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => c.tipo === 'planilha').length), 19);
+  assert.equal(await pg.evaluate(() => globalThis.__app.store.lista('cartoes').length), 136, 'nada duplicado nem perdido');
+  await pg.reload(); await pg.waitForSelector('.hoje-topo'); assert.equal(await pg.locator('.aviso-ok').count(), 0, 'o pacote entra uma única vez');
+  await pg.goto(BASE + '#/kanban?tipo=planilha&tudo=1'); await pg.waitForSelector('.cartao'); assert.equal(await pg.locator('.cartao').count(), 19);
+  assert.match(await pg.locator('#conteudo > .prog-faixa').innerText(), /0% Planilha geral da visita/);
+  // quem preenche vê a atividade em Hoje, envia a referência, marca os blocos e a aba vai sozinha para aprovação
+  await pg.selectOption('select[data-ac="trocar-perfil"]', 'cpa'); await pg.goto(BASE + '#/hoje?todos=1'); await pg.waitForSelector('.hoje-item');
+  await pg.locator('.hoje-item:has-text("PLN-17") button[data-a="nova-ev-cartao"]').click();
+  const f = pg.locator('dialog[open] form.formulario'); assert.match(await pg.locator('dialog[open] .intro').innerText(), /PLN-17[\s\S]*Aba "CPA" preenchida/);
+  await f.locator('[name=titulo]').fill('Planilha geral – aba CPA preenchida (fictício)'); await f.locator('[name=periodo]').fill('2026/2'); await f.locator('[name=referencia]').fill('repositorio/visita/planilha-geral.xlsx#CPA'); await enviarForm(pg);
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-17').fase === 'execucao');
+  await pg.waitForSelector('dialog[open] input[data-ak="sub"]'); assert.match(await pg.locator('dialog[open]').innerText(), /dados pessoais[\s\S]*repositório institucional privado/);
+  for (let i = 0; i < 4; i++) { await pg.locator(`dialog[open] input[data-ak="sub"][data-i="${i}"]`).check(); await pg.waitForFunction(k => globalThis.__app.store.get('cartoes', 'PLN-17').subtarefas[k].ok, i); await pg.waitForSelector('dialog[open]'); }
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-17').fase === 'validacao'); await pg.waitForSelector('dialog[open] .chip.fase-validacao'); await fecharDialogos(pg);
+  await pg.goto(BASE + '#/checklist?g=planilha'); await pg.waitForSelector('#g-planilha details[open]');
+  assert.match(await pg.locator('#g-planilha .check-g-pct').innerText(), /^3%/); assert.match(await pg.locator('#g-planilha li', { hasText: 'aba "CPA"' }).innerText(), /em andamento[\s\S]*Aguardando aprovação/);
+  await pg.goto(BASE + '#/agenda'); await pg.waitForSelector('#planilha-visita'); assert.match(await pg.locator('#planilha-visita').innerText(), /19 atividades[\s\S]*1 aguardando aprovação/);
+  await c5.close();
 });
 
 await caso('modo de equipe sem configuração é exibido explicitamente e preserva o trabalho local', async () => {

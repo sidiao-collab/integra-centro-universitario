@@ -62,6 +62,14 @@ export function montarChecklist(e, catalogo, versao) {
   grupos.push(fechar({ id: 'entregas', titulo: 'Entregas das frentes de trabalho', link: { aba: 'kanban', params: { tipo: 'frente' } }, itens: frentes.map(c =>
     item(c.id, `${c.id} · ${c.titulo}`, concl(c) ? 1 : c.fase === 'validacao' ? 0.75 : c.fase === 'execucao' ? 0.5 : 0, { cartao: c.id, quem: c.executor, detalhe: { planejar: 'A planejar.', fazer: 'A fazer.', execucao: 'Em execução.', validacao: 'Aguardando aprovação.', concluido: 'Aprovada.' }[c.fase] })) }));
 
+  // 5b. Planilha geral da visita — cada aba é uma atividade; subtarefas marcadas contam como andamento
+  const abas = ativos.filter(c => c.tipo === 'planilha');
+  if (abas.length) grupos.push(fechar({ id: 'planilha', titulo: 'Planilha geral da visita', link: { aba: 'kanban', params: { tipo: 'planilha' } }, itens: abas.map(c => {
+    const st = c.subtarefas.length ? c.subtarefas.filter(t => t.ok).length / c.subtarefas.length : 0;
+    const f = concl(c) ? 1 : c.fase === 'validacao' ? 0.75 : Math.min(0.7, st * 0.7);
+    return item(c.id, c.titulo.replace('Planilha da visita · ', ''), f, { cartao: c.id, quem: c.executor, detalhe: concl(c) ? 'Aba aprovada.' : c.fase === 'validacao' ? 'Aguardando aprovação.' : `${c.subtarefas.filter(t => t.ok).length} de ${c.subtarefas.length} blocos preenchidos.` });
+  }) }));
+
   // 6. Dependências da instituição
   const pend = ativos.filter(c => c.tipo === 'pendencia');
   grupos.push(fechar({ id: 'dependencias', titulo: 'O que depende da instituição', link: { aba: 'admin', params: { sec: 'dependencias' } }, itens: pend.map(c =>
@@ -85,7 +93,7 @@ export function montarChecklist(e, catalogo, versao) {
 
 /** Progresso de um bloco, para mostrar no topo da tela correspondente. */
 export function blocoDaTela(aba, check, params = {}) {
-  const ids = { elegibilidade: ['elegibilidade'], cursos: ['cursos'], agenda: ['enquadramento', 'visita'], indicadores: params.eixo ? ['eixo' + params.eixo] : ['eixo1', 'eixo2', 'eixo3', 'eixo4', 'eixo5'], kanban: ['entregas', 'dependencias'], admin: ['enquadramento', 'dependencias'] }[aba];
+  const ids = { elegibilidade: ['elegibilidade'], cursos: ['cursos'], agenda: ['enquadramento', 'visita'], indicadores: params.eixo ? ['eixo' + params.eixo] : ['eixo1', 'eixo2', 'eixo3', 'eixo4', 'eixo5'], kanban: params.tipo === 'planilha' ? ['planilha'] : ['entregas', 'planilha', 'dependencias'], admin: ['enquadramento', 'dependencias'] }[aba];
   if (!ids) return null;
   const gs = check.grupos.filter(g => ids.includes(g.id)), total = gs.reduce((a, g) => a + g.total, 0), feitos = gs.reduce((a, g) => a + g.feitos, 0);
   return { titulo: gs.length === 1 ? gs[0].titulo : gs.map(g => g.titulo.replace(/ · .*/, '')).join(' + '), total, feitos: Math.round(feitos * 100) / 100, pct: pct(feitos, total), ancora: gs[0]?.id };

@@ -10,7 +10,7 @@ import { botaoAcao, termo } from './comum.js';
 const RISCO = { alto: '▲ risco alto', medio: '■ risco médio', baixo: '▼ risco baixo' };
 const LIMITE_COLUNA = 12; // as mais prioritárias primeiro; o restante sob demanda
 const VAZIO = { planejar: 'Nada a planejar neste filtro.', fazer: 'Nada na fila. Tarefas com evidência enviada pulam direto para "Em execução".', execucao: 'Nada em execução. Enviar a primeira evidência inicia a tarefa.', validacao: 'Nada aguardando aprovação.', concluido: 'Nenhuma entrega aprovada ainda.' };
-const TIPOS = { acao: 'Ação', indicador: 'Indicador', curso_regulatorio: 'Curso · regulatório', curso_academico: 'Curso · acadêmico', frente: 'Frente', requisito: 'Requisito', prioritario: 'Prioritário', pendencia: 'Depende da instituição' };
+const TIPOS = { acao: 'Ação', indicador: 'Indicador', curso_regulatorio: 'Curso · regulatório', curso_academico: 'Curso · acadêmico', frente: 'Frente', requisito: 'Requisito', planilha: 'Planilha da visita', prioritario: 'Prioritário', pendencia: 'Depende da instituição' };
 
 export function filtrarCartoes(app, f = app.params) {
   const hoje = hojeISO(), eu = app.perfil()?.id;

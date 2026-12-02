@@ -48,6 +48,12 @@ e 100% só aparece com tudo feito. Painel, Hoje, relatório executivo e o topo d
 o mesmo número e levam ao bloco correspondente. A gestão pode acrescentar itens próprios, de marcação manual.
 A porcentagem mede preparação: não é o CI simulado nem a elegibilidade. Regras em `js/logic/checklist.js`.
 
+**Planilha geral da visita.** As 18 abas da planilha de recredenciamento (modelo de 02/12/2026) entram como
+atividades `PLN-01` a `PLN-18`, mais a consolidação `PLN-00`: cada uma tem quem preenche, quem aprova, os blocos da aba
+como subtarefas e os vínculos com requisitos e indicadores. A planilha em si **não está no repositório** e a versão
+preenchida (com nomes e CPF) deve ficar no repositório institucional privado; no sistema entra a referência.
+Bases já em uso recebem essas atividades automaticamente ao abrir.
+
 Todas as telas abrem com uma faixa **Recomendação** (o que fazer agora, por quê e o botão). Há busca global
 (botão Buscar ou tecla `/`) e glossário de um toque nos termos do Inep.
 
@@ -58,7 +64,7 @@ Todas as telas abrem com uma faixa **Recomendação** (o que fazer agora, por qu
 | Indicadores do IAIE 2017 (código, título, página, aplicabilidade, síntese dos níveis 1–5, ação, produto, aceite) | 50 | `data/iaie-2017.js` |
 | Requisitos de elegibilidade (todos em "A verificar") | 17 | `data/seed.js` |
 | Cursos e ofertas (12 de graduação + 2 tecnológicos divulgados + 4 ofertas em verificação) | 18 | `data/seed.js` |
-| Cartões do Kanban (1 por indicador, 2 por curso, 1 por requisito, frentes, prioritários, dependências) | 117 | `data/seed.js` |
+| Cartões do Kanban (1 por indicador, 2 por curso, 1 por requisito, 19 da planilha da visita, frentes, prioritários, dependências) | 136 | `data/seed.js` |
 | Fontes cadastradas, com situação de leitura e divergências | 25 | `data/seed.js` |
 | Metas do PDI (Quadro 61) com campos de linha de base, resultado, período e método | 11 | `data/seed.js` |
 | Perfis por cargo (sem nomes de pessoas) | 38 | `data/seed.js` |

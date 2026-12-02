@@ -24,6 +24,10 @@ export function render(app) {
     <p>Início do plano: ${fmtData(ag.inicioPlano)}. Tudo ajustável conforme a fase real do processo.</p>
     <ol class="plano">${ag.plano.map(e => { const cs = s.lista('cartoes').filter(c => c.etapa === e.etapa && !c.arquivado); return `<li><strong>Semanas ${esc(e.semanas)}</strong> — ${esc(e.titulo)}${DIAS[e.etapa] ? ` <small>(até ${fmtData(somar(ag.inicioPlano, DIAS[e.etapa]))})</small>` : ''}<br><small>${cs.filter(c => c.fase === 'concluido').length}/${cs.length} cartões concluídos</small></li>`; }).join('')}</ol>
   </section>
+  ${(() => { const ab = s.lista('cartoes').filter(c => c.tipo === 'planilha' && !c.arquivado); if (!ab.length) return ''; const n = f => ab.filter(c => c.fase === f).length;
+    return `<section class="painel" id="planilha-visita"><div class="linha-titulo"><h3>Planilha geral da visita in loco</h3><a class="btn" href="${app.link('kanban', { tipo: 'planilha', tudo: 1 })}">Abrir as atividades</a></div>
+      <p>${ab.length} atividades (uma por aba, mais a consolidação): ${n('concluido')} aprovadas · ${n('validacao')} aguardando aprovação · ${n('execucao')} em preenchimento · ${n('planejar') + n('fazer')} a iniciar. <a href="${app.link('checklist', { g: 'planilha' })}">Ver no checklist</a></p>
+      <p class="nota">A planilha preenchida traz nomes e CPF: fica no repositório institucional privado. No sistema registra-se a referência, a situação de cada aba e, quando útil, os totais.</p></section>`; })()}
   <section class="painel"><h3>Lista de preparação para a visita</h3>
     <h4>Sempre</h4>${check('comum', ag.checklists.comum)}
     <h4>Visita presencial ${tipoVisita === 'presencial' ? chip('designada', 'st-atende') : ''}</h4>${check('presencial', ag.checklists.presencial)}

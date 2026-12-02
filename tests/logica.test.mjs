@@ -381,7 +381,7 @@ const estadoCk = () => ({ ...estadoBase(), checklist: baseInicial().config.find(
 test('10. checklist geral: começa em 0%, lê as outras telas e só chega a 100% com tudo feito', () => {
   const e = estadoCk(), c = CK.montarChecklist(e, INDICADORES_2017, VERSAO_IAIE);
   assert.equal(c.pct, 0); assert.equal(c.total, c.grupos.reduce((a, g) => a + g.total, 0));
-  assert.deepEqual(c.grupos.map(g => g.id), ['enquadramento', 'elegibilidade', 'cursos', 'eixo1', 'eixo2', 'eixo3', 'eixo4', 'eixo5', 'entregas', 'dependencias', 'visita']);
+  assert.deepEqual(c.grupos.map(g => g.id), ['enquadramento', 'elegibilidade', 'cursos', 'eixo1', 'eixo2', 'eixo3', 'eixo4', 'eixo5', 'entregas', 'planilha', 'dependencias', 'visita']);
   const g = id => CK.montarChecklist(e, INDICADORES_2017, VERSAO_IAIE).grupos.find(x => x.id === id);
   assert.equal(g('elegibilidade').total, 17); assert.equal(g('cursos').total, 15, 'os oito + 14 cursos da pauta'); assert.deepEqual(['eixo1', 'eixo2', 'eixo3', 'eixo4', 'eixo5'].map(x => g(x).total), [5, 7, 12, 8, 18]);
   assert.ok(g('eixo1').pct === 0 && g('eixo5').pct === 0, 'indicador aplicável por padrão não conta como trabalho feito');
@@ -412,4 +412,30 @@ test('10. checklist geral: começa em 0%, lê as outras telas e só chega a 100%
   assert.ok(R.recomendacaoDaTela('checklist', e, perfilDe('coord_acad'), '2026-12-02', INDICADORES_2017, VERSAO_IAIE).texto.startsWith('Tratar: R08'), 'impedimento vem primeiro na recomendação');
   // a porcentagem não mexe em nota, requisito ou simulação
   assert.equal(simular(INDICADORES_2017, estadoCk().indicadores, VERSAO_IAIE).ciContinuo, null);
+});
+
+// ============================================================ 11. Planilha geral da visita como atividades
+test('11. cada aba da planilha é uma atividade, com responsável, aprovador distinto, blocos e vínculos; entra no checklist', async () => {
+  const { PACOTE_PLANILHA } = await import('../data/seed.js');
+  const e = estadoCk(), abas = e.cartoes.filter(c => c.tipo === 'planilha');
+  assert.equal(abas.length, 19, '18 abas + consolidação'); assert.ok(abas.every(c => c.pacote === PACOTE_PLANILHA));
+  const nomes = abas.map(c => /aba "([^"]+)"/.exec(c.titulo)?.[1]).filter(Boolean);
+  assert.deepEqual(nomes, ['IDENTIFICAÇÃO', 'MANTENEDORA E IES', 'ATOS E INDICADORES', 'CURSOS OFERTADOS', 'HISTÓRICO DE MATRÍCULAS', 'RELAÇÃO DE BOLSAS', 'INICIAÇÃO CIENTÍFICA', 'EXTENSÃO', 'MONITORIA', 'CORPO DOCENTE', 'COORDENADORES DE CURSO', 'TUTORES', 'POLOS EAD', 'EQUIPE MULTIDISCIPLINAR', 'TÉCNICO-ADMINISTRATIVO', 'INFRAESTRUTURA', 'CPA', 'AUTOAVALIAÇÃO (CPA)'], 'mesma ordem e nomes das abas do arquivo');
+  for (const c of abas) { assert.notEqual(c.executor, c.aprovador, c.id); assert.ok(c.subtarefas.length >= 4 && c.produto && c.aceite && c.descricao, c.id); assert.ok(!/\d{3}\.\d{3}\.\d{3}-\d{2}/.test(JSON.stringify(c)), 'nenhum CPF no sistema'); }
+  const por = id => abas.find(c => c.id === id);
+  assert.deepEqual([por('PLN-10').executor, por('PLN-10').requisitos, por('PLN-10').indicadores], ['pessoas', ['R03', 'R04', 'R10'], ['4.1', '4.2']]);
+  assert.deepEqual(por('PLN-08').requisitos, ['R06']); assert.deepEqual(por('PLN-07').requisitos, ['R07']); assert.deepEqual(por('PLN-04').requisitos, ['R05']);
+  assert.deepEqual(por('PLN-00').dependencias.length, 18);
+  // Hoje: a atividade aparece para quem preenche, com a ação recomendada
+  const hj = R.itensHoje(perfilDe('pessoas'), e, '2026-12-02'); assert.ok(hj.slice(0, 5).some(i => i.id === 'PLN-10' && i.acao.rotulo === 'Enviar evidência'));
+  // Checklist: blocos preenchidos contam como andamento; aprovação completa o item
+  const g = () => CK.montarChecklist(e, INDICADORES_2017, VERSAO_IAIE).grupos.find(x => x.id === 'planilha');
+  assert.equal(g().total, 19); assert.equal(g().pct, 0);
+  por('PLN-17').subtarefas.slice(0, 2).forEach(t => { t.ok = true; }); assert.equal(g().itens.find(i => i.id === 'PLN-17').feito, 0.35); assert.match(g().itens.find(i => i.id === 'PLN-17').detalhe, /2 de 4 blocos/);
+  por('PLN-17').fase = 'validacao'; assert.equal(g().itens.find(i => i.id === 'PLN-17').feito, 0.75);
+  por('PLN-17').fase = 'concluido'; assert.equal(g().itens.find(i => i.id === 'PLN-17').feito, 1); assert.equal(g().pct, 5);
+  assert.equal(CK.blocoDaTela('kanban', CK.montarChecklist(e, INDICADORES_2017, VERSAO_IAIE), { tipo: 'planilha' }).total, 19);
+  // última subtarefa + evidência → envio automático para aprovação
+  const c = { ...por('PLN-05'), fase: 'execucao', evidencias: ['EV-9'], subtarefas: por('PLN-05').subtarefas.map(t => ({ ...t, ok: true })) };
+  assert.equal(R.autoAposSubtarefas(c).fase, 'validacao');
 });
