@@ -1,0 +1,16 @@
+/* Impressão em A4: sai apenas o relatório selecionado (ou a tela atual, sem navegação). */
+@page { size: A4 portrait; margin: 16mm 14mm 16mm 14mm; }
+html, body { background: #fff !important; font-size: 10.5pt; }
+.topo, .topo-linha, .abas, .subnav, .barra-inferior, .recomendacao, .etapas, .rodape, .so-tela, #avisos, .pular, dialog, .f-acoes, .btn, .filtros, .mover { display: none !important; }
+main { max-width: none; padding: 0; margin: 0; }
+.painel { border: 0; box-shadow: none; padding: 0; margin: 0 0 6mm; }
+body:has(#relatorio) main > *:not(#relatorio) { display: none !important; }
+.tabela { font-size: 9pt; } .tabela th, .tabela td { padding: 1.5mm 2mm; border-bottom: .3pt solid #777; }
+.tabela thead { display: table-header-group; } tr, li, .tile { break-inside: avoid; } h2, h3, h4 { break-after: avoid; }
+.rolagem { overflow: visible; } .quadro { display: block; } .coluna { break-inside: auto; margin-bottom: 4mm; background: none; }
+a, .link { color: #000; text-decoration: none; } .chip { border: .5pt solid #000; background: none !important; color: #000 !important; }
+.linhas-escrita { height: 45mm; } .rel-logo { height: 11mm; } h2, h3, h4 { color: #011753; }
+
+body { padding-bottom: 0; } .sr { display: none; }
+
+.prog-faixa, .check-resumo .prog { display: none !important; } .check-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; } .check-resumo .tile { border: .5pt solid #777; padding: 2mm; } .compacto > details > summary h3::before { content: ''; } .check-lista li { padding: 1.2mm 0; }

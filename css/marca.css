@@ -1,0 +1,22 @@
+/* Identidade visual da Faculdade Integra — PONTO ÚNICO DE SUBSTITUIÇÃO.
+   Origem (conferida em 02/12/2026):
+   - Logotipo: imagem do cabeçalho do PDI Integra 2026–2030, v1.0 (o PDI registra "logotipo oficial já
+     inserido na capa e no cabeçalho"). Brasão com oliveira e louros + "INTEGRA — Faculdades Integradas
+     da América do Sul", em uma só cor.
+   - Azul institucional: medido no próprio logotipo (cor predominante dos pixels opacos: #011753).
+     O PDI cita "azul institucional" sem código; o manual de marca não foi fornecido. Se o manual
+     indicar outro valor (Pantone/CMYK/HEX), troque --marca-1 aqui e registre no cartão PEN-MARCA.
+   - Nenhuma cor secundária foi verificada: os apoios abaixo são apenas tons do mesmo azul.
+   - Tipografia: o logotipo usa sem serifa geométrica; a fonte não foi identificada nem embutida.
+     Usa-se a sem serifa do sistema, sem imitar o desenho das letras da marca.
+   As cores de estado (Kanban, semáforos) ficam em app.css e não pertencem à marca. */
+:root {
+  --marca-1: #011753;        /* azul institucional (medido no logotipo) */
+  --marca-1-forte: #000d36;  /* tom escuro do mesmo azul — foco/hover */
+  --marca-1-suave: #e9edf7;  /* tom claro do mesmo azul — fundos de apoio */
+  --marca-1-linha: #b9c3df;  /* tom médio — filetes */
+  --marca-sobre: #ffffff;    /* texto sobre --marca-1 (contraste 17:1) */
+  --marca-link: #12318a;     /* links sobre branco (contraste 10:1) */
+  --marca-fonte-titulo: 'Montserrat', 'Poppins', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --marca-fonte-texto: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}

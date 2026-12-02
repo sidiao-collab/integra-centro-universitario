@@ -1,0 +1,218 @@
+// Inicialização, navegação por abas (hash — compatível com subdiretório do GitHub Pages) e contexto comum.
+import { CONFIG } from './config.js';
+import { Store } from './store.js';
+import { BackendLocal } from './backend-local.js';
+import { INDICADORES_2017, VERSAO_IAIE } from '../data/iaie-2017.js';
+import { baseInicial } from '../data/seed.js';
+import { PAPEIS, podeVerNomes } from './logic/fluxo.js';
+import { $, esc, toast, fmtData, qs, hojeISO, dialogo } from './ui.js';
+import { itensHoje, urgentes, estadoDe, buscar } from './logic/recomendacoes.js';
+import { faixaRecomendacao, abrirGlossario } from './views/comum.js';
+import * as hoje from './views/hoje.js';
+import * as ajuda from './views/ajuda.js';
+import * as checklist from './views/checklist.js';
+import * as painel from './views/painel.js';
+import * as elegibilidade from './views/elegibilidade.js';
+import * as indicadores from './views/indicadores.js';
+import * as cursos from './views/cursos.js';
+import * as kanban from './views/kanban.js';
+import * as evidencias from './views/evidencias.js';
+import * as agenda from './views/agenda.js';
+import * as relatorios from './views/relatorios.js';
+import * as admin from './views/admin.js';
+
+const ABAS = [
+  ['hoje', 'Hoje', hoje], ['painel', 'Painel', painel], ['checklist', 'Checklist', checklist], ['elegibilidade', 'Elegibilidade', elegibilidade], ['indicadores', 'Eixos e indicadores', indicadores],
+  ['cursos', 'Cursos', cursos], ['kanban', 'Kanban', kanban], ['evidencias', 'Evidências', evidencias],
+  ['agenda', 'Agenda e visita', agenda], ['relatorios', 'Relatórios', relatorios], ['admin', 'Fontes e administração', admin], ['ajuda', 'Ajuda', ajuda],
+];
+const VISOES = Object.fromEntries(ABAS.map(a => [a[0], a[2]]));
+const ROTULO = Object.fromEntries(ABAS.map(a => [a[0], a[1]]));
+const memoria = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
+
+const app = {
+  cat: INDICADORES_2017, versao: VERSAO_IAIE, store: null, backend: null, aba: 'hoje', params: {}, nomes: new Map(), estadoModo: 'local',
+  perfil: () => app.store.perfil(),
+  /** Visão completa: sempre para gestão; opcional para os demais (Conta › Visão completa). */
+  completa: () => ['gestor', 'admin'].includes(app.perfil()?.papel) || memoria.get('integra-cu:completa') === '1',
+  indicador: cod => INDICADORES_2017.find(i => i.codigo === cod),
+  cargo(id) { return app.store.get('perfis', id)?.cargo || id || '—'; },
+  /** Cargo e, só para perfis autorizados, o nome designado. */
+  pessoa(id) {
+    const p = app.store.get('perfis', id); if (!p) return esc(id || '—');
+    const nome = app.nomes.get(id) || p.nome;
+    return esc(p.cargo) + (nome && podeVerNomes(app.perfil()) ? ` <span class="nome">(${esc(nome)})</span>` : '');
+  },
+  link(aba, params = {}) { return `#/${aba}${qs(params)}`; },
+  ir(aba, params = {}) { location.hash = app.link(aba, params).slice(1); },
+  /** Atualiza só os parâmetros da aba atual (filtros). */
+  filtrar(novos) { app.ir(app.aba, { ...app.params, ...novos }); },
+  async gravar(mudancas, okMsg) {
+    try { await app.store.gravar(mudancas); if (okMsg) toast(okMsg, 'ok'); return true; }
+    catch (e) { toast(e.conflito ? 'Outra pessoa alterou este registro. Nada foi gravado; a versão atual foi recarregada.' : e.message, 'erro'); return false; }
+  },
+  opcoesPerfis: () => app.store.lista('perfis').filter(p => p.ativo !== false).map(p => [p.id, p.cargo]),
+  opcoesCursos: () => app.store.lista('cursos').map(c => [c.id, c.nome]),
+  opcoesIndicadores: () => INDICADORES_2017.map(i => [i.codigo, `${i.codigo} ${i.titulo.slice(0, 70)}`]),
+  opcoesRequisitos: () => app.store.lista('requisitos').map(r => [r.id, `${r.id} ${r.titulo.slice(0, 70)}`]),
+  abrirCartao: id => kanban.abrirCartao(app, id),
+  abrirEvidencia: id => evidencias.abrirEvidencia(app, id),
+  abrirIndicador: cod => indicadores.abrirIndicador(app, cod),
+  render,
+};
+globalThis.__app = app; // usado pelos testes de interface
+
+function lerHash() {
+  const h = location.hash.replace(/^#\/?/, ''); const [aba, q = ''] = h.split('?');
+  app.aba = VISOES[aba] ? aba : 'hoje';
+  app.params = Object.fromEntries(new URLSearchParams(q));
+}
+
+/** Navegação por nível: quem só entrega vê três itens; a gestão vê tudo. */
+function navegacao() {
+  const p = app.perfil(), item = (aba, rotulo = ROTULO[aba], params = {}, ativa = app.aba === aba) => ({ aba, rotulo, href: app.link(aba, params), ativa });
+  if (app.completa()) return ABAS.map(([id]) => (id === 'kanban' && ['gestor', 'validador', 'executor'].includes(p.papel) ? item('kanban', 'Kanban', { meu: 1 }) : item(id))); // abre nas minhas; "todos" fica a um toque
+  if (p.papel === 'validador') return [item('hoje'), item('painel'), item('checklist'), item('kanban', 'Validar', { fase: 'validacao', meu: 1 }), item('ajuda')];
+  if (p.papel === 'leitor') return [item('hoje'), item('painel'), item('ajuda')];
+  const meus = (p.cursos || []).filter(c => c !== '*');
+  const meio = meus.length === 1 ? item('cursos', 'Meu curso', { c: meus[0] }) : meus.length > 1 ? item('cursos', 'Meus cursos') : item('kanban', 'Minhas entregas', { meu: 1 });
+  return [item('hoje'), meio, item('evidencias'), item('ajuda')];
+}
+
+function infoConta() {
+  const meta = app.store.cfg('meta') || {}, p = app.perfil();
+  const modo = app.estadoModo === 'equipe'
+    ? `<span class="chip modo-equipe" title="Dados no servidor do projeto">● Modo de equipe · ${esc(app.store.sessao?.email || '')}</span> <button class="btn mini" data-a="sair">Sair</button>`
+    : app.estadoModo === 'equipe-sem-config'
+      ? `<span class="chip alerta" title="js/config.js sem URL/chave do serviço">⚠ Modo de equipe não configurado — trabalhando localmente, sem sincronização</span>`
+      : app.backend.volatil ? `<span class="chip alerta">⚠ Este navegador bloqueou o armazenamento: nada será guardado ao fechar. Exporte em Relatórios.</span>`
+      : `<span class="chip modo-local" title="Nada é enviado a servidor algum">◌ Modo demonstrativo · alterações ficam neste navegador</span>`;
+  const troca = app.backend.modo === 'local'
+    ? `<label class="troca">Atuar como <select data-ac="trocar-perfil" aria-label="Perfil de demonstração">${app.store.lista('perfis').map(x => `<option value="${x.id}"${x.id === p?.id ? ' selected' : ''}>${esc(x.cargo)} · ${esc(PAPEIS[x.papel])}</option>`).join('')}</select></label>`
+    : `<span class="chip">${esc(p?.cargo || '')} · ${esc(PAPEIS[p?.papel] || '')}</span>`;
+  return `<span class="chip data-base" title="Data de referência dos dados e dos cálculos">Data-base ${fmtData(meta.dataBase)}</span> ${modo} ${troca}`;
+}
+
+function cabecalho() {
+  const nav = navegacao(), n = urgentes(itensHoje(app.perfil(), estadoDe(app.store), hojeISO()));
+  const selo = n ? ` <span class="selo" aria-label="${n} itens pedem atenção">${n}</span>` : '';
+  const a = (x, cls) => `<a href="${x.href}" class="${cls}${x.ativa ? ' ativa' : ''}"${x.ativa ? ' aria-current="page"' : ''}>${esc(x.rotulo)}${x.aba === 'hoje' ? selo : ''}</a>`;
+  $('#topo-info').innerHTML = infoConta();
+  $('#abas').innerHTML = nav.map(x => a(x, 'aba')).join('');
+  // celular: barra inferior com até quatro destinos e "Mais"
+  const curta = nav.length > 5 ? [nav[0], nav.find(x => x.aba === 'painel'), nav.find(x => x.aba === 'checklist'), nav.find(x => x.aba === 'kanban')].filter(Boolean) : nav;
+  $('#barra').innerHTML = curta.map(x => a(x, 'bi')).join('') + (nav.length > curta.length ? `<button class="bi${curta.some(x => x.ativa) ? '' : ' ativa'}" data-a="mais" aria-haspopup="dialog">Mais</button>` : '');
+}
+
+function render() {
+  if (!app.store) return;
+  const main = $('#conteudo'), y = scrollY, v = VISOES[app.aba];
+  cabecalho();
+  try { main.innerHTML = `<h1 class="sr">${esc(ROTULO[app.aba])}</h1>` + (v.semFaixa ? '' : faixaRecomendacao(app) + checklist.faixaProgresso(app)) + v.render(app); v.depois?.(app, main); }
+  catch (e) { console.error(e); main.innerHTML = `<div class="painel erro"><h2>Não foi possível montar esta tela</h2><p>${esc(e.message)}</p><p>Seus dados não foram alterados. Exporte o projeto em Relatórios e avise o administrador.</p></div>`; }
+  document.title = `${ROTULO[app.aba]} · Faculdade Integra | Preparação para Centro Universitário`;
+  scrollTo(0, y);
+}
+
+// ---------------------------------------------------------------- conta, "Mais" e busca
+function abrirConta() {
+  const p = app.perfil(), gestao = ['gestor', 'admin'].includes(p.papel);
+  dialogo({ titulo: 'Conta', corpo: `<p>Você está como <strong>${esc(p.cargo)}</strong> (${esc(PAPEIS[p.papel])}).</p><div class="conta-info">${infoConta()}</div>
+    ${gestao ? '<p class="nota">Seu perfil sempre vê a visão completa.</p>' : `<label class="f-check"><input type="checkbox" data-ac="visao-completa"${app.completa() ? ' checked' : ''}> Mostrar a visão completa (todas as telas)</label><p class="nota">A visão simples mostra só o que você precisa fazer. A completa é a mesma da Coordenação Acadêmica, em modo de consulta.</p>`}
+    <p><a href="#/ajuda" data-fechar>Ajuda e glossário</a></p>` });
+}
+function abrirMais() {
+  dialogo({ titulo: 'Todas as telas', corpo: `<ul class="menu-mais">${navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`).join('')}</ul>
+    <div class="f-acoes"><button class="btn" data-a="buscar">Buscar</button><button class="btn" data-a="conta">Conta</button></div>` });
+}
+function abrirBusca() {
+  const dl = dialogo({ titulo: 'Buscar', corpo: `<label class="sr" for="busca-q">Código ou palavra</label><input id="busca-q" type="search" placeholder="Ex.: odo, 4.1, R05, biblioteca" autocomplete="off" enterkeyhint="search"><p class="nota">Procura em indicadores, requisitos, cursos, tarefas e evidências.</p><ul class="lista busca-res" aria-live="polite"></ul>` });
+  const q = $('#busca-q', dl.el), res = $('.busca-res', dl.el); q.focus();
+  q.addEventListener('input', () => {
+    const r = buscar(q.value, estadoDe(app.store), app.cat);
+    res.innerHTML = r.map(x => { const t = `<strong>${esc(x.id)}</strong> ${esc(x.titulo.slice(0, 90))} <span class="meta">${x.tipo}</span>`;
+      return `<li>${x.link ? `<a href="${app.link(x.link.aba, x.link.params)}" data-fechar>${t}</a>` : `<button class="link" data-a="${x.cartao ? 'cartao' : x.indicador ? 'indicador' : 'evidencia'}" data-id="${esc(x.cartao || x.indicador || x.evidencia)}">${t}</button>`}</li>`; }).join('') || (q.value.trim().length > 1 ? '<li class="mudo">Nada encontrado.</li>' : '');
+  });
+}
+
+// ---------------------------------------------------------------- eventos (delegação)
+const GLOBAIS = {
+  cartao: (app, el) => app.abrirCartao(el.dataset.id),
+  evidencia: (app, el) => app.abrirEvidencia(el.dataset.id),
+  indicador: (app, el) => app.abrirIndicador(el.dataset.id),
+  'nova-ev-cartao': (app, el) => { const c = app.store.get('cartoes', el.dataset.id); evidencias.novaEvidencia(app, { cartao: c.id, indicadores: c.indicadores, requisitos: c.requisitos, cursos: c.cursos }); },
+  'mover-para': (app, el) => kanban.mover(app, el.dataset.id, el.dataset.d),
+  glossario: (app, el) => abrirGlossario(el.dataset.id),
+  conta: () => abrirConta(), mais: () => abrirMais(), buscar: () => abrirBusca(),
+  sair: app => app.backend.sair(),
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT' || !app.store) return;
+  const fn = VISOES[app.aba].acoes?.[el.dataset.a] || GLOBAIS[el.dataset.a] || Object.values(VISOES).map(v => v.acoes?.[el.dataset.a]).find(Boolean);
+  if (fn) { e.preventDefault(); fn(app, el, e); }
+});
+document.addEventListener('change', async e => {
+  const el = e.target.closest('[data-ac]'); if (!el) return;
+  if (el.dataset.ac === 'trocar-perfil') { app.backend.definirPerfil(el.value); app.store.sessao = await app.backend.usuario(); el.closest('dialog')?.querySelector('[data-fechar]')?.click(); render(); toast(`Atuando como ${app.cargo(el.value)} (demonstração).`); return; }
+  if (el.dataset.ac === 'visao-completa') { memoria.set('integra-cu:completa', el.checked ? '1' : '0'); render(); toast(el.checked ? 'Visão completa ligada.' : 'Visão simples ligada.'); return; }
+  if (el.dataset.ac === 'filtro') { app.filtrar({ [el.name]: el.type === 'checkbox' ? (el.checked ? 1 : '') : el.value }); return; }
+  const fn = VISOES[app.aba].mudancas?.[el.dataset.ac] || Object.values(VISOES).map(v => v.mudancas?.[el.dataset.ac]).find(Boolean);
+  if (fn) fn(app, el, e);
+});
+// atalho: "/" abre a busca (fora de campos de texto)
+document.addEventListener('keydown', e => { if (e.key === '/' && app.store && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirBusca(); } });
+addEventListener('hashchange', () => { lerHash(); render(); scrollTo(0, 0); });
+
+// ---------------------------------------------------------------- telas de acesso (modo de equipe)
+function telaAcesso(b, msg = '') {
+  $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Acesso da equipe</h2>
+    <p>Informe o e-mail institucional convidado pelo administrador. Você receberá um link de acesso; não há senha neste sistema.</p>
+    <form id="f-login" class="formulario"><div class="f-campo"><label for="lg">E-mail institucional</label><input id="lg" type="email" required autocomplete="email"></div>
+    <p class="f-erro" role="alert"${msg ? '' : ' hidden'}>${esc(msg)}</p><div class="f-acoes"><button class="btn primario">Enviar link de acesso</button></div></form></section>`;
+  $('#f-login').addEventListener('submit', async e => {
+    e.preventDefault(); const er = $('.f-erro');
+    try { await b.entrar($('#lg').value.trim()); er.hidden = false; er.className = 'f-ok'; er.textContent = 'Se o e-mail estiver convidado, o link chegará em instantes. Abra-o neste mesmo navegador.'; }
+    catch (err) { er.hidden = false; er.textContent = err.message; }
+  });
+}
+
+async function iniciar() {
+  let backend;
+  if (CONFIG.modo === 'equipe' && CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
+    try {
+      const { BackendSupabase } = await import('./backend-supabase.js');
+      backend = new BackendSupabase(CONFIG);
+      const logado = await backend.conectar();
+      app.backend = backend; app.estadoModo = 'equipe';
+      if (!logado) { $('#topo-info').innerHTML = '<span class="chip modo-equipe">Modo de equipe</span>'; return telaAcesso(backend); }
+    } catch (e) {
+      $('#conteudo').innerHTML = `<section class="painel erro"><h2>Serviço da equipe indisponível</h2><p>${esc(e.message)}</p><p>Nenhum dado foi alterado. Tente novamente; se persistir, avise o administrador institucional.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`;
+      return;
+    }
+  } else {
+    backend = new BackendLocal();
+    app.estadoModo = CONFIG.modo === 'equipe' ? 'equipe-sem-config' : 'local';
+  }
+  app.backend = backend; app.store = new Store(backend);
+  try { await app.store.iniciar(); }
+  catch (e) { $('#conteudo').innerHTML = `<section class="painel erro"><h2>Falha ao carregar o projeto</h2><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`; return; }
+  if (backend.modo === 'equipe') {
+    if (app.store.sessao?.semDesignacao) { $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Conta sem designação</h2><p>Você entrou como ${esc(app.store.sessao.email)}, mas ainda não há papel atribuído a esta conta. Peça ao administrador institucional para designá-la em Fontes e administração.</p><button class="btn" data-a="sair">Sair</button></section>`; return; }
+    (await backend.nomes()).forEach(n => app.nomes.set(n.perfil_id, n.nome));
+    if (app.store.vazio()) {
+      const adm = app.perfil()?.papel === 'admin';
+      $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Projeto ainda sem dados</h2><p>A base do servidor está vazia.</p>${adm ? '<button class="btn primario" id="carga">Carregar a base inicial (catálogo, requisitos, cursos e cartões)</button>' : '<p>Aguarde o administrador institucional carregar a base inicial.</p>'}</section>`;
+      $('#carga')?.addEventListener('click', async ev => {
+        ev.target.disabled = true; const b = baseInicial(); const mud = [];
+        for (const col of Object.keys(b)) if (col !== 'historico') b[col].forEach(rec => mud.push({ col, rec: { ...rec, v: 0 }, acao: 'carga inicial' }));
+        try { for (let i = 0; i < mud.length; i += 200) await app.store.gravar(mud.slice(i, i + 200)); location.reload(); } catch (e) { toast(e.message, 'erro'); ev.target.disabled = false; }
+      });
+      return;
+    }
+  }
+  if (backend.recuperado) toast('Os dados locais estavam ilegíveis. Uma cópia foi preservada neste navegador e a base inicial foi recarregada.', 'erro');
+  app.store.on(() => { if (!document.querySelector('dialog[open]')) render(); else app.pendenteRender = true; });
+  document.addEventListener('dlg-fechado', () => { if (app.pendenteRender && !document.querySelector('dialog[open]')) { app.pendenteRender = false; render(); } });
+  lerHash(); render();
+}
+iniciar();

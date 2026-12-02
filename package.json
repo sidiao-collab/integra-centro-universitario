@@ -1,0 +1,18 @@
+{
+  "name": "integra-centro-universitario",
+  "private": true,
+  "type": "module",
+  "description": "Faculdade Integra | Preparação para Centro Universitário — painel colaborativo (HTML/CSS/JS estático + Supabase opcional)",
+  "scripts": {
+    "servir": "python3 -m http.server 8080",
+    "teste": "node --test tests/logica.test.mjs",
+    "teste:sql": "node --test tests/sql.test.mjs",
+    "teste:interface": "node tests/interface.e2e.mjs",
+    "arquivo-unico": "node tools/gerar-arquivo-unico.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "playwright": "^1.49.0",
+    "esbuild": "^0.24.0"
+  }
+}

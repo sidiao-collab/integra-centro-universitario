@@ -1,0 +1,84 @@
+// Modo de equipe: PostgreSQL/Supabase com autenticação por convite, autorização no servidor (RLS +
+// função gravar_lote) e histórico protegido. Este módulo só usa a URL do projeto e a chave pública
+// ("anon"/publishable). Nenhum segredo administrativo deve existir no front-end.
+import { ErroConflito, COLECOES } from './store.js';
+
+export class BackendSupabase {
+  constructor(cfg) { this.modo = 'equipe'; this.cfg = cfg; this.sb = null; this.membro = null; }
+
+  async conectar() {
+    const { createClient } = await import(this.cfg.sdkUrl || 'https://esm.sh/@supabase/supabase-js@2');
+    this.sb = createClient(this.cfg.supabaseUrl, this.cfg.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    const { data } = await this.sb.auth.getSession();
+    this.sessaoAuth = data.session;
+    return !!data.session;
+  }
+  urlRetorno() { return this.cfg.urlRetorno || location.origin + location.pathname; }
+  /** Login por link enviado ao e-mail. shouldCreateUser:false → só entra quem foi convidado. */
+  async entrar(email) {
+    const { error } = await this.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: this.urlRetorno() } });
+    if (error) throw new Error('Não foi possível enviar o link de acesso: ' + error.message);
+  }
+  async sair() { await this.sb.auth.signOut(); location.reload(); }
+
+  async usuario() {
+    if (!this.sessaoAuth) return null;
+    const { data, error } = await this.sb.from('membros').select('perfil_id,papel,cursos,ativo').eq('projeto', this.cfg.projeto).eq('user_id', this.sessaoAuth.user.id).maybeSingle();
+    if (error) throw new Error('Falha ao ler sua designação: ' + error.message);
+    if (!data || !data.ativo) return { email: this.sessaoAuth.user.email, perfilId: null, semDesignacao: true };
+    this.membro = data;
+    return { email: this.sessaoAuth.user.email, perfilId: data.perfil_id, papel: data.papel, cursos: data.cursos };
+  }
+
+  async carregar() {
+    const s = Object.fromEntries(COLECOES.map(c => [c, []]));
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await this.sb.from('registros').select('col,id,dados,versao').eq('projeto', this.cfg.projeto).range(de, de + 999);
+      if (error) throw new Error('Falha ao carregar o projeto: ' + error.message);
+      data.forEach(r => { if (s[r.col]) s[r.col].push({ ...r.dados, id: r.id, v: r.versao }); });
+      if (data.length < 1000) break;
+    }
+    const { data: h, error: eh } = await this.sb.from('historico').select('seq,quando,perfil_id,col,alvo,acao,detalhe').eq('projeto', this.cfg.projeto).order('seq', { ascending: false }).limit(3000);
+    if (eh) throw new Error('Falha ao carregar o histórico: ' + eh.message);
+    s.historico = h.reverse().map(x => ({ id: 'h' + x.seq, quando: x.quando, quem: x.perfil_id, col: x.col, alvo: x.alvo, acao: x.acao, detalhe: x.detalhe }));
+    return s;
+  }
+
+  /** Lote atômico no servidor: versões, autorização, gravação e histórico na mesma transação. */
+  async gravar(ops, hist) {
+    const p_ops = ops.map((o, i) => { const { v, ...dados } = o.dados; return { col: o.col, id: o.id, dados, v_esperada: o.vEsperada, acao: hist[i]?.acao || 'edição', detalhe: hist[i]?.detalhe || '' }; });
+    const { error } = await this.sb.rpc('gravar_lote', { p_projeto: this.cfg.projeto, p_ops });
+    if (!error) return;
+    const m = /CONFLITO:([^:]+):(.+)$/.exec(error.message || '');
+    if (m) {
+      const { data } = await this.sb.from('registros').select('dados,versao').eq('projeto', this.cfg.projeto).eq('col', m[1]).eq('id', m[2]).maybeSingle();
+      throw new ErroConflito(m[1], m[2], data ? { ...data.dados, id: m[2], v: data.versao } : null);
+    }
+    throw new Error((error.message || 'Falha ao gravar').replace(/^NEGADO:/, 'Não autorizado: '));
+  }
+
+  assinar(cb) {
+    let t = null; const dispara = () => { clearTimeout(t); t = setTimeout(cb, 400); };
+    this.sb.channel('projeto-' + this.cfg.projeto)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'registros', filter: `projeto=eq.${this.cfg.projeto}` }, dispara)
+      .subscribe();
+  }
+
+  // Anexos restritos: bucket privado; a URL assinada é pedida no momento da leitura e o servidor
+  // confere a autorização (política em storage.objects) a cada pedido.
+  async enviarAnexo(evidenciaId, arquivo) {
+    const caminho = `${this.cfg.projeto}/${evidenciaId}/${Date.now()}-${arquivo.name.replace(/[^\w.\-]+/g, '_')}`;
+    const { error } = await this.sb.storage.from('evidencias').upload(caminho, arquivo, { upsert: false });
+    if (error) throw new Error('Falha ao enviar o anexo: ' + error.message);
+    return caminho;
+  }
+  async urlAnexo(caminho) {
+    const { data, error } = await this.sb.storage.from('evidencias').createSignedUrl(caminho, 120);
+    if (error) throw new Error('Acesso ao anexo não autorizado ou indisponível.');
+    return data.signedUrl;
+  }
+  async nomes() {
+    const { data } = await this.sb.from('designacoes').select('perfil_id,nome,portaria').eq('projeto', this.cfg.projeto);
+    return data || [];
+  }
+}

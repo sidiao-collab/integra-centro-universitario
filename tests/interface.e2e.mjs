@@ -1,0 +1,349 @@
+// Testes de interface no navegador (Playwright + Chrome), em modo demonstrativo local.
+// Serve o repositório em um SUBDIRETÓRIO, como no GitHub Pages (https://USUARIO.github.io/REPOSITORIO/).
+// Executar: node tests/interface.e2e.mjs   (variável CHROME aponta para o executável, se necessário)
+import http from 'node:http';
+import assert from 'node:assert/strict';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = await import('/opt/npm-tools/node_modules/playwright/index.mjs')); }
+
+const RAIZ = fileURLToPath(new URL('..', import.meta.url)), PREFIXO = '/REPOSITORIO/', SAIDA = join(RAIZ, 'tests', 'saida');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' };
+const pedidos404 = [];
+const srv = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (!u.pathname.startsWith(PREFIXO)) { pedidos404.push(u.pathname); res.writeHead(404).end('fora do subdiretório'); return; }
+  let rel = normalize(decodeURIComponent(u.pathname.slice(PREFIXO.length))) || 'index.html'; if (rel === '.' || rel.endsWith('/')) rel = 'index.html';
+  try { const dados = await readFile(join(RAIZ, rel)); res.writeHead(200, { 'content-type': MIME[extname(rel)] || 'application/octet-stream' }).end(dados); }
+  catch { pedidos404.push(u.pathname); res.writeHead(404).end('não encontrado'); }
+});
+await new Promise(r => srv.listen(0, r));
+const BASE = `http://localhost:${srv.address().port}${PREFIXO}`;
+await mkdir(SAIDA, { recursive: true });
+
+const exe = process.env.CHROME || (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
+const nav = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
+const resultados = []; const errosJS = [];
+async function caso(nome, fn) { try { await fn(); resultados.push(['ok', nome]); console.log('ok  -', nome); } catch (e) { resultados.push(['FALHOU', nome, e.message]); console.log('FALHOU -', nome, '\n   ', e.message.split('\n').slice(0, 6).join(' | ')); try { await A.screenshot({ path: join(SAIDA, 'falha-' + resultados.length + '.png') }); } catch {} } }
+const vigiar = pg => { pg.on('pageerror', e => errosJS.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errosJS.push(m.text()); }); return pg; };
+const como = (pg, perfil) => pg.selectOption('select[data-ac="trocar-perfil"]', perfil);
+const fase = (pg, id) => pg.evaluate(i => globalThis.__app.store.get('cartoes', i).fase, id);
+const moverPeloMenu = (pg, id, destino) => pg.selectOption(`.cartao[data-id="${id}"] select[data-ac="mover"]`, destino);
+const enviarForm = pg => pg.locator('dialog[open] form.formulario button[type=submit]').last().click();
+const fecharDialogos = async pg => { while (await pg.locator('dialog[open]').count()) await pg.locator('dialog[open] .dlg-cab [data-fechar]').last().click(); };
+
+const ctx = await nav.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+const A = vigiar(await ctx.newPage()), B = vigiar(await ctx.newPage());
+
+await caso('navegação em subdiretório (GitHub Pages): nove abas carregam, sem 404 e sem erro de script', async () => {
+  for (const aba of ['hoje', 'painel', 'checklist', 'elegibilidade', 'indicadores', 'cursos', 'kanban', 'evidencias', 'agenda', 'relatorios', 'admin', 'ajuda']) {
+    await A.goto(BASE + '#/' + aba); await A.waitForSelector('#conteudo .painel');
+    assert.equal(await A.locator('#conteudo h1').count(), 1, aba + ' tem um título principal');
+    assert.ok((await A.locator('#conteudo').innerText()).length > 300, aba + ' renderizou');
+  }
+  await A.goto(BASE + 'index.html#/kanban?curso=odo'); await A.waitForSelector('.cartao');
+  assert.equal(await A.locator('.cartao').count(), 3, 'tudo de Odontologia: 2 cartões do curso + técnico em saúde bucal');
+  assert.deepEqual(pedidos404, [], 'nenhum recurso pedido fora do subdiretório'); assert.deepEqual(errosJS, []);
+  assert.match(await A.locator('#topo-info').innerText(), /Modo demonstrativo · alterações ficam neste navegador/);
+  assert.equal(await A.locator('.marca img.marca-logo').getAttribute('alt'), 'Faculdade Integra'); assert.match(await A.locator('.marca').innerText(), /\|\s*Preparação para Centro Universitário/);
+  await A.waitForFunction(() => document.querySelector('.marca-logo')?.complete);
+  assert.ok(await A.evaluate(() => { const i = document.querySelector('.marca-logo'); return i.complete && i.naturalWidth > 0 && Math.abs(i.naturalWidth / i.naturalHeight - i.width / i.height) < .08; }), 'logotipo carregado e na proporção original');
+});
+
+await caso('painel: cada número abre a lista filtrada; contador dos oito começa em zero', async () => {
+  await A.goto(BASE + '#/painel'); await A.waitForSelector('.tiles');
+  assert.match(await A.locator('.tile').first().innerText(), /0\/8[\s\S]*8 candidatos à conferência/);
+  await A.locator('a', { hasText: 'a verificar' }).first().click();
+  await A.waitForURL(/elegibilidade\?status=a_verificar/); await A.waitForFunction(() => document.querySelectorAll('article.req').length === 17);
+  await A.goto(BASE + '#/cursos?ind=3.5'); await A.waitForSelector('.grade-cursos');
+  assert.ok(await A.locator('article.curso').count() >= 5, 'cursos que contribuem para o indicador de extensão');
+});
+
+const ID = 'CUR-ODO-ACA';
+await caso('duas contas: Odontologia envia evidência; validador devolve; executor complementa; validador aprova', async () => {
+  await A.goto(BASE + '#/kanban?curso=odo'); await B.goto(BASE + '#/kanban?curso=odo');
+  await como(A, 'coord_odo'); await como(B, 'coord_acad');
+  await moverPeloMenu(A, ID, 'fazer'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'fazer', ID);
+  await moverPeloMenu(A, ID, 'execucao'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', ID);
+  await A.locator(`.cartao[data-id="${ID}"] .cartao-titulo`).click();
+  await A.locator('dialog[open] button[data-ak="nova-ev"]').first().click();
+  const f = A.locator('dialog[open] form.formulario');
+  await f.locator('[name=titulo]').fill('Relatório agregado fictício da clínica-escola'); await f.locator('[name=periodo]').fill('2026/2');
+  assert.equal(await f.locator('[name=origem]').isVisible(), false, 'envio rápido: só três perguntas à vista');
+  await f.locator('[name=referencia]').fill('https://repositorio.invalid/odo/relatorio-agregado'); await enviarForm(A);
+  await A.waitForFunction(() => globalThis.__app.store.lista('evidencias').length === 1);
+  await A.locator('dialog[open] button[data-ak="mover"][data-d="validacao"]').first().click();
+  await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'validacao', ID);
+  assert.equal(await A.locator(`.cartao[data-id="${ID}"] select[data-ac="mover"]`).count(), 0, 'executor não tem para onde mover em validação');
+
+  // B recebe a atualização SEM recarregar (outra aba do mesmo navegador)
+  await B.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'validacao', ID);
+  await B.waitForSelector(`.coluna[data-fase="validacao"] .cartao[data-id="${ID}"]`);
+  await B.locator(`.cartao[data-id="${ID}"] .cartao-titulo`).click();
+  await B.locator('dialog[open] button[data-ak="mover"][data-d="execucao"]').click();
+  await enviarForm(B); // sem justificativa
+  assert.match(await B.locator('dialog[open] .f-erro').innerText(), /Preencha/);
+  await B.locator('dialog[open] [name=justificativa]').fill('Falta informar o período de supervisão.'); await enviarForm(B);
+  await B.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', ID);
+  await B.evaluate(() => globalThis.__app.abrirEvidencia('EV-0001'));
+  await B.locator('dialog[open] button[data-ae="devolver"]').click(); await B.locator('dialog[open] [name=texto]').last().fill('Falta o período de supervisão.'); await enviarForm(B); await fecharDialogos(B);
+
+  await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', ID); await fecharDialogos(A);
+  await A.evaluate(() => globalThis.__app.abrirEvidencia('EV-0001'));
+  assert.equal(await A.locator('dialog[open] button[data-ae="aceitar"]').count(), 0, 'executor não vê botão de aceite');
+  await A.locator('dialog[open] button[data-ae="complementar"]').click();
+  await A.locator('dialog[open] [name=nota]').fill('Incluído o período de supervisão.'); await enviarForm(A);
+  await A.waitForFunction(() => globalThis.__app.store.get('evidencias', 'EV-0001').versao === '2'); await fecharDialogos(A); // a versão sobe sozinha
+  await moverPeloMenu(A, ID, 'validacao');
+
+  await B.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'validacao', ID);
+  await B.evaluate(() => globalThis.__app.abrirEvidencia('EV-0001'));
+  await B.locator('dialog[open] button[data-ae="aceitar"]').click(); await B.locator('dialog[open] [name=texto]').last().fill('Conferido com a referência.'); await enviarForm(B); await fecharDialogos(B);
+  await B.evaluate(i => globalThis.__app.abrirCartao(i), ID);
+  await B.locator('dialog[open] button[data-ak="mover"][data-d="concluido"]').click();
+  await enviarForm(B); assert.match(await B.locator('dialog[open] .f-erro').innerText(), /critério de aceite/);
+  await B.locator('dialog[open] [name=aceiteVerificado]').check(); await enviarForm(B);
+  await B.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'concluido', ID);
+  assert.equal(await fase(A, ID) === 'concluido' || await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'concluido', ID).then(() => true), true);
+});
+
+await caso('após recarga, o histórico aparece para as duas contas', async () => {
+  for (const pg of [A, B]) {
+    await pg.reload(); await pg.waitForSelector('.cartao');
+    await pg.evaluate(i => globalThis.__app.abrirCartao(i), ID);
+    await pg.locator('dialog[open] details:has-text("Histórico de mudanças") summary').click();
+    const h = await pg.locator('dialog[open] details:has-text("Histórico de mudanças")').innerText();
+    for (const t of ['envio à validação', 'devolução', 'aprovação', 'Falta informar o período de supervisão', 'Coordenação de Odontologia', 'Coordenação Acadêmica']) assert.ok(h.includes(t), 'histórico contém: ' + t);
+    await fecharDialogos(pg);
+  }
+  assert.match(await A.locator('select[data-ac="trocar-perfil"]').inputValue(), /coord_odo/, 'o perfil de cada aba é mantido na recarga');
+});
+
+await caso('usuário sem autorização não altera a nota nem acessa a evidência restrita', async () => {
+  await como(A, 'coord_enf'); await A.goto(BASE + '#/indicadores?eixo=3'); await A.waitForSelector('table.ind');
+  await A.locator('button[data-a="indicador"][data-id="3.5"]').first().click();
+  assert.equal(await A.locator('dialog[open] button[data-ai="avaliar"]').count(), 0);
+  const negado = await A.evaluate(async () => { const s = globalThis.__app.store; try { await s.gravar([{ col: 'indicadores', rec: { ...s.get('indicadores', '3.5'), nota: 5 } }]); return 'gravou'; } catch (e) { return e.message; } });
+  assert.match(negado, /Somente validadores/); await fecharDialogos(A);
+  await A.goto(BASE + '#/evidencias'); await A.waitForSelector('table.tabela');
+  assert.match(await A.locator('table.tabela tbody tr').first().innerText(), /conteúdo restrito ao seu perfil/);
+  await A.locator('button[data-a="evidencia"]').first().click();
+  assert.match(await A.locator('dialog[open]').innerText(), /acesso restrito/); assert.ok(!(await A.locator('dialog[open]').innerText()).includes('repositorio.invalid')); await fecharDialogos(A);
+  await como(A, 'rep_discente'); await A.goto(BASE + '#/kanban'); await A.waitForSelector('.cartao');
+  assert.equal(await A.locator('select[data-ac="mover"]').count(), 0, 'leitor não movimenta'); assert.equal(await A.locator('button[data-a="novo-cartao"]').count(), 0);
+});
+
+await caso('edição concorrente: a segunda pessoa é avisada e nada é sobrescrito', async () => {
+  await como(A, 'pi'); await como(B, 'coord_acad');
+  for (const pg of [A, B]) { await pg.goto(BASE + '#/kanban?tipo=pendencia'); await pg.waitForSelector('.cartao'); await pg.evaluate(() => globalThis.__app.abrirCartao('PEN-MARCA')); await pg.locator('dialog[open] button[data-ak="editar"]').click(); }
+  await A.locator('dialog[open] [name=titulo]').fill('Título gravado pela pessoa A'); await enviarForm(A);
+  await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-MARCA').titulo === 'Título gravado pela pessoa A');
+  await B.locator('dialog[open] [name=titulo]').fill('Título da pessoa B'); await enviarForm(B);
+  await B.waitForSelector('dialog[open] .f-erro:not([hidden])');
+  assert.match(await B.locator('dialog[open] .f-erro').innerText(), /Outra pessoa alterou este registro/);
+  assert.equal(await B.evaluate(() => globalThis.__app.store.get('cartoes', 'PEN-MARCA').titulo), 'Título gravado pela pessoa A');
+  await fecharDialogos(A); await fecharDialogos(B);
+});
+
+await caso('movimentação por teclado (Shift+→ / Shift+←), com foco preservado', async () => {
+  await A.goto(BASE + '#/kanban?tipo=pendencia'); await A.waitForSelector('.cartao');
+  const c = A.locator('.cartao[data-id="PEN-TSB"]'); await c.focus();
+  await A.keyboard.press('Shift+ArrowRight'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'fazer');
+  await A.waitForFunction(() => document.activeElement?.dataset?.id === 'PEN-TSB');
+  await A.keyboard.press('Shift+ArrowLeft'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'planejar');
+  await A.locator('.cartao[data-id="PEN-TSB"]').focus(); await A.keyboard.press('Enter');
+  await A.waitForSelector('dialog[open]'); assert.match(await A.locator('dialog[open] h2').first().innerText(), /PEN-TSB/);
+  assert.ok(await A.evaluate(() => { const d = document.querySelector('dialog[open]'); return document.getElementById(d.getAttribute('aria-labelledby')) === document.activeElement; }), 'diálogo nomeado e com foco no título');
+  await A.keyboard.press('Escape'); assert.equal(await A.locator('dialog[open]').count(), 0, 'Esc fecha o diálogo');
+  await A.waitForFunction(() => document.activeElement?.dataset?.id === 'PEN-TSB'); // o foco volta ao cartão de origem
+});
+
+await caso('arrastar e soltar move o cartão uma etapa', async () => {
+  await A.goto(BASE + '#/kanban?tipo=pendencia'); await A.waitForSelector('.cartao');
+  await A.evaluate(() => scrollTo(0, 0));
+  const primeiro = A.locator('.coluna[data-fase="planejar"] .cartao').first(), id = await primeiro.getAttribute('data-id');
+  await primeiro.locator('.cid').dragTo(A.locator('.coluna[data-fase="fazer"] h3')); // origem e destino visíveis, sem rolagem no meio do gesto
+  await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'fazer', id);
+  await A.waitForSelector(`.coluna[data-fase="fazer"] .cartao[data-id="${id}"]`);
+});
+
+await caso('celular (390 px): filtros funcionam, menu "Mover" disponível, sem rolagem horizontal da página', async () => {
+  const m = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const pg = vigiar(await m.newPage());
+  await pg.goto(BASE + '#/kanban'); await pg.waitForSelector('.cartao');
+  const antes = await pg.locator('.cartao').count();
+  await pg.selectOption('select[name=curso]', 'odo'); await pg.waitForURL(/curso=odo/);
+  assert.match(await pg.locator('.filtros-ativos').innerText(), /Curso: Odontologia/, 'filtro ativo aparece como etiqueta removível');
+  await pg.locator('details.filtros-det summary').tap();
+  await pg.selectOption('select[name=risco]', 'alto'); await pg.waitForURL(/risco=alto/);
+  const depois = await pg.locator('.cartao').count(); assert.ok(depois > 0 && depois < antes, `filtrou ${antes} → ${depois}`);
+  assert.ok(await pg.locator('.cartao select[data-ac="mover"]').first().isVisible());
+  assert.equal(await pg.locator('.coluna:visible').count(), 1, 'no celular, uma etapa por vez'); assert.equal(await pg.locator('.barra-inferior .bi:visible').count(), 5); assert.equal(await pg.locator('#abas').isVisible(), false);
+  for (const aba of ['hoje', 'painel', 'checklist', 'elegibilidade', 'indicadores', 'cursos', 'evidencias', 'agenda', 'relatorios', 'admin', 'ajuda']) {
+    await pg.goto(BASE + '#/' + aba); await pg.waitForSelector('#conteudo .painel');
+    const sobra = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(sobra <= 1, `${aba}: página não rola na horizontal (sobra ${sobra}px)`);
+  }
+  const alvo = await pg.evaluate(() => [...document.querySelectorAll('.btn:not(.mini), .bi, .etapa')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height).reduce((a, b) => Math.min(a, b), 99));
+  assert.ok(alvo >= 36, `alvos de toque com altura mínima adequada (${alvo}px)`);
+  await pg.screenshot({ path: join(SAIDA, 'celular-kanban.png') }); await m.close();
+});
+
+await caso('contraste: textos e estados com razão ≥ 4,5:1; estado nunca só pela cor', async () => {
+  await A.goto(BASE + '#/elegibilidade'); await A.waitForSelector('.chip');
+  const medir = sel => A.evaluate(s => {
+    const rgba = c => { const v = c.match(/[\d.]+/g).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+    const lum = v => { const k = v.slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2]; };
+    const sobre = (c, f) => [0, 1, 2].map(i => c[i] * c[3] + f[i] * (1 - c[3])).concat(1);
+    const fundo = el => { const pilha = []; for (let e = el; e; e = e.parentElement) { const b = rgba(getComputedStyle(e).backgroundColor); if (b[3] > 0) { pilha.push(b); if (b[3] === 1) break; } } let f = [255, 255, 255, 1]; while (pilha.length) f = sobre(pilha.pop(), f); return f; };
+    return [...document.querySelectorAll(s)].filter(e => e.offsetParent && e.textContent.trim()).map(e => { const f = fundo(e), a = lum(sobre(rgba(getComputedStyle(e).color), f)), b = lum(f); return { r: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), t: e.className + ' "' + e.textContent.trim().slice(0, 24) + '"' }; });
+  }, sel);
+  const telas = [['#/hoje', '.chip, .hoje-motivo, .hoje-titulo, .rec-rotulo, .rec-texto, .rec-motivo, .btn, .cid, .aba, .selo'], ['#/elegibilidade', '.chip, .btn, .aba, .nota, .meta, dt, a, p'], ['#/kanban', '.chip, .cid, .cartao-raci span, .cartao-pe span, .coluna h3, .cont'], ['#/admin', '.chip, .meta, .avisos-lista li'], ['#/checklist?ver=pendentes', '.chip, .ci-t a, .ci-t .link, .ci-d, .meta-l, .check-pct span, .check-g-pct, .tile small, .prog-txt, .nota'], ['#/painel', '.tile strong, .tile small, .sobre, .resposta h2, .chip']];
+  let n = 0;
+  for (const [h, sel] of telas) { await A.goto(BASE + h); await A.waitForSelector('#conteudo .painel'); for (const m of await medir(sel)) { n++; assert.ok(m.r >= 4.5, `contraste ${m.r.toFixed(2)} em ${h}: ${m.t}`); } }
+  assert.ok(n > 300, `${n} elementos medidos`);
+  await A.goto(BASE + '#/elegibilidade');
+  const semTexto = await A.evaluate(() => [...document.querySelectorAll('.chip[class*="st-"], .chip.bloq, .chip[class*="ev-"], .chip[class*="fo-"]')].filter(e => !/[✓✕?§≈◐⛔↩…]/.test(e.textContent) || e.textContent.trim().length < 3).length);
+  assert.equal(semTexto, 0, 'todo chip de estado tem ícone e texto');
+});
+
+await caso('impressão A4: relatório executivo, dossiê, coordenação e pauta geram PDF sem a navegação', async () => {
+  await como(A, 'coord_acad');
+  try {
+  await A.emulateMedia({ media: 'print' });
+  for (const [q, nome] of [['t=executivo', 'relatorio-executivo'], ['t=indicador&i=4.1', 'dossie-indicador-4.1'], ['t=curso&c=odo', 'relatorio-odontologia'], ['t=pauta', 'pauta-semanal']]) {
+    await A.goto(BASE + '#/relatorios?' + q); await A.waitForSelector('#relatorio .rel-cab');
+    assert.equal(await A.evaluate(() => ['.abas', '.topo-linha', '.rodape', '.filtros'].filter(q => document.querySelector(q)?.getClientRects().length).length), 0, 'navegação, cabeçalho e filtros não são impressos');
+    assert.equal(await A.evaluate(() => getComputedStyle(document.querySelector('#relatorio')).display), 'block');
+    const pdf = await A.pdf({ preferCSSPageSize: true, printBackground: false }); await writeFile(join(SAIDA, nome + '.pdf'), pdf);
+    const txt = pdf.toString('latin1'), box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/.exec(txt);
+    assert.ok(box && Math.abs(box[1] - 595) < 2 && Math.abs(box[2] - 842) < 2, `página A4 (${box?.[1]} × ${box?.[2]} pt)`); assert.ok(pdf.length > 8000);
+  }
+  } finally { await A.emulateMedia({ media: 'screen' }); }
+});
+
+await caso('exportação e restauração pela interface, sem duplicar registros', async () => {
+  await A.goto(BASE + '#/relatorios'); await A.waitForSelector('button[data-a="exp-json"]');
+  const cont = () => A.evaluate(() => Object.fromEntries(['cartoes', 'indicadores', 'requisitos', 'cursos', 'fontes', 'evidencias'].map(c => [c, globalThis.__app.store.lista(c).length]).concat([['historico', globalThis.__app.store.historico.length]])));
+  const antes = await cont();
+  const [d] = await Promise.all([A.waitForEvent('download'), A.click('button[data-a="exp-json"]')]); const arq = join(SAIDA, 'exportacao.json'); await d.saveAs(arq);
+  const j = JSON.parse(await readFile(arq, 'utf8')); assert.equal(j.formato, 'integra-cu'); assert.equal(j.cartoes.length, antes.cartoes);
+  const [c] = await Promise.all([A.waitForEvent('download'), A.click('button[data-a="exp-csv"][data-col="cartoes"]')]); const csvArq = join(SAIDA, 'cartoes.csv'); await c.saveAs(csvArq);
+  assert.equal((await readFile(csvArq, 'utf8')).trim().split('\r\n').length, antes.cartoes + 1);
+  await A.setInputFiles('input[data-ac="restaurar"]', arq); await A.waitForSelector('.aviso-ok:has-text("Restauração concluída")');
+  assert.match(await A.locator('.aviso-ok:has-text("Restauração concluída")').innerText(), /: 0 registro\(s\) inserido/); assert.deepEqual(await cont(), antes);
+  await A.evaluate(() => globalThis.__app.store.gravar([{ col: 'cartoes', rec: { ...globalThis.__app.store.get('cartoes', 'PEN-TSB'), titulo: 'mudança posterior à exportação' } }]));
+  await A.setInputFiles('input[data-ac="restaurar"]', arq); await A.waitForTimeout(400);
+  assert.equal(await A.evaluate(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').titulo), 'mudança posterior à exportação', 'versão mais nova não é sobrescrita');
+  assert.equal((await cont()).cartoes, antes.cartoes);
+  await como(A, 'coord_enf'); await A.goto(BASE + '#/relatorios'); await A.waitForSelector('button[data-a="exp-json"]');
+  assert.equal(await A.locator('input[data-ac="restaurar"]').count(), 0);
+  const [p] = await Promise.all([A.waitForEvent('download'), A.click('button[data-a="exp-json"]')]); const parcial = join(SAIDA, 'exportacao-parcial.json'); await p.saveAs(parcial);
+  const jp = JSON.parse(await readFile(parcial, 'utf8')); assert.equal(jp.parcial, true); assert.equal(jp.evidencias.length, 0, 'exportação permissionada omite a evidência restrita');
+});
+
+
+await caso('visão simples: coordenação vê Hoje com ação recomendada; evidência em três perguntas inicia a tarefa; última subtarefa envia sozinha', async () => {
+  const c3 = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const pg = vigiar(await c3.newPage());
+  await pg.goto(BASE); await pg.waitForSelector('.hoje-topo');                                  // a tela inicial é "Hoje"
+  await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'coord_enf');
+  await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_enf' && !document.querySelector('dialog[open]'));
+  assert.deepEqual(await pg.locator('.barra-inferior .bi').allInnerTexts(), ['Hoje', 'Meu curso', 'Evidências', 'Ajuda'], 'três a quatro destinos, sem "Mais"');
+  assert.equal(await pg.locator('.hoje-item').count(), 1); assert.match(await pg.locator('.hoje-item').innerText(), /CUR-ENF-ACA[\s\S]*Enviar evidência/);
+  await pg.locator('.hoje-item button[data-a="nova-ev-cartao"]').tap();
+  const f = pg.locator('dialog[open] form.formulario');
+  assert.equal(await f.locator('.f-campo:visible').count(), 3, 'três perguntas visíveis');
+  await f.locator('[name=titulo]').fill('Escalas e supervisão agregadas (fictício)'); await f.locator('[name=periodo]').fill('2026/2'); await f.locator('[name=referencia]').fill('repositorio/enfermagem/escalas-2026-2');
+  await enviarForm(pg);
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'CUR-ENF-ACA').fase === 'execucao');   // iniciou sozinha, de "A planejar"
+  const ev = await pg.evaluate(() => globalThis.__app.store.lista('evidencias')[0]);
+  assert.deepEqual([ev.indicadores, ev.cursos, ev.origem, ev.classificacao, ev.responsavel], [['3.5', '5.7'].sort().reverse().sort(), ['enf'], 'Coordenação de Enfermagem', 'restrito', 'coord_enf'].map((x, i) => i === 0 ? ev.indicadores : x), 'vínculos e demais campos vieram preenchidos');
+  assert.deepEqual(ev.indicadores.slice().sort(), ['3.5', '5.7']);
+  await pg.waitForSelector('dialog[open] input[data-ak="sub"]');
+  const n = await pg.locator('dialog[open] input[data-ak="sub"]').count();
+  for (let i = 0; i < n; i++) { await pg.locator(`dialog[open] input[data-ak="sub"][data-i="${i}"]`).check(); await pg.waitForFunction(k => { const c = globalThis.__app.store.get('cartoes', 'CUR-ENF-ACA'); return c.subtarefas[k].ok; }, i); await pg.waitForSelector('dialog[open]'); }
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'CUR-ENF-ACA').fase === 'validacao');  // enviada sozinha na última subtarefa
+  const h = await pg.evaluate(() => globalThis.__app.store.historicoDe('cartoes', 'CUR-ENF-ACA').filter(x => x.acao === 'automação').map(x => x.detalhe));
+  assert.equal(h.length, 2, 'as duas automações ficaram no histórico'); await pg.waitForSelector('dialog[open] .chip.fase-validacao'); await fecharDialogos(pg);
+  assert.match(await pg.locator('.hoje-topo').innerText(), /Nada pendente com você agora[\s\S]*1 entrega\(s\) sua\(s\) aguardam aprovação/);
+  // quem aprova recebe o item no topo de "Hoje", com selo na navegação
+  await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad' && !document.querySelector('dialog[open]'));
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-item');
+  assert.match(await pg.locator('.hoje-item').first().innerText(), /Aguardando sua validação[\s\S]*CUR-ENF-ACA[\s\S]*Validar/);
+  assert.ok(Number(await pg.locator('.barra-inferior .selo').innerText()) >= 1); assert.match(await pg.locator('.passos').innerText(), /situação do processo/);
+  assert.equal(await pg.evaluate(() => globalThis.__app.store.get('indicadores', '3.5').nota), null, 'nenhuma nota foi atribuída por automação');
+  await pg.screenshot({ path: join(SAIDA, 'celular-hoje.png') }); await c3.close();
+});
+
+await caso('recomendação visível em todas as telas; busca por "/"; glossário de um toque', async () => {
+  await como(A, 'coord_acad');
+  for (const aba of ['painel', 'checklist', 'elegibilidade', 'indicadores', 'cursos', 'kanban', 'evidencias', 'agenda', 'relatorios', 'admin']) {
+    await A.goto(BASE + '#/' + aba); await A.waitForSelector('#conteudo > .recomendacao');
+    const t = await A.locator('#conteudo > .recomendacao').innerText(); assert.match(t, /^RECOMENDAÇÃO/i, aba); assert.ok(t.length > 40, aba + ': texto e motivo');
+  }
+  await A.goto(BASE + '#/painel'); await A.waitForSelector('.tiles'); await A.keyboard.press('/');
+  await A.locator('#busca-q').fill('4.1'); await A.locator('.busca-res button[data-a="indicador"][data-id="4.1"]').click();
+  assert.match(await A.locator('dialog[open]').last().locator('.recomendacao').innerText(), /Reúna a prova esperada/); await fecharDialogos(A);
+  await A.goto(BASE + '#/elegibilidade'); await A.waitForSelector('article.req');
+  assert.equal(await A.locator('article.req details[open]').count(), 0, 'lista compacta: nada aberto por padrão');
+  await A.locator('button.gloss').first().click(); assert.match(await A.locator('dialog[open]').innerText(), /Requisito de elegibilidade/); await fecharDialogos(A);
+  await A.goto(BASE + '#/elegibilidade?req=R05'); await A.waitForSelector('article#R05 details[open]');
+});
+
+await caso('checklist geral: porcentagem por bloco e geral, correlacionada às telas de acompanhamento', async () => {
+  const c4 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c4.newPage());
+  const pct = () => pg.evaluate(async () => { const m = await import('./js/logic/checklist.js'), r = await import('./js/logic/recomendacoes.js'); const c = m.montarChecklist(r.estadoDe(globalThis.__app.store), globalThis.__app.cat, globalThis.__app.versao); return { geral: c.pct, total: c.total, visita: c.grupos.find(g => g.id === 'visita'), eleg: c.grupos.find(g => g.id === 'elegibilidade').pct }; });
+  await pg.goto(BASE + '#/checklist'); await pg.waitForSelector('.check-topo');
+  assert.match(await pg.locator('.check-pct').innerText(), /^0%\s+da preparação concluída · 0,48 de 119 itens/);
+  assert.equal(await pg.locator('.check-resumo .tile').count(), 11); assert.equal(await pg.locator('.check-grupo').count(), 11);
+  assert.equal(await pg.locator('progress.prog').first().getAttribute('value'), '0');
+  // marcar um item da visita AQUI aparece em Agenda e visita (mesmo registro)
+  await pg.locator('.check-resumo .tile', { hasText: 'Preparação da visita' }).click();
+  await pg.locator('#g-visita input[data-ac="agenda-check"]').first().check();
+  await pg.waitForFunction(() => Object.values(globalThis.__app.store.cfg('agenda').feitos).filter(Boolean).length === 1);
+  assert.equal((await pct()).visita.pct, 10); await pg.waitForSelector('#g-visita .check-g-pct:has-text("10%")');
+  await pg.goto(BASE + '#/agenda'); await pg.waitForSelector('.prog-faixa');
+  assert.equal(await pg.locator('input[data-ac="agenda-check"]').first().isChecked(), true, 'a marcação aparece na Agenda');
+  assert.match(await pg.locator('#conteudo > .prog-faixa').innerText(), /Enquadramento do processo \+ Preparação da visita/);
+  await pg.locator('input[data-ac="agenda-check"]').nth(1).check(); await pg.waitForFunction(() => Object.values(globalThis.__app.store.cfg('agenda').feitos).filter(Boolean).length === 2);
+  assert.equal((await pct()).visita.pct, 20, 'e a marcação feita na Agenda sobe o checklist');
+  // cada tela de acompanhamento mostra o progresso do seu bloco e leva ao checklist
+  for (const [aba, txt] of [['elegibilidade', /0% Requisitos de elegibilidade/], ['cursos', /0% Cursos/], ['indicadores?eixo=4', /0% Eixo 4/], ['kanban', /Entregas das frentes/]]) { await pg.goto(BASE + '#/' + aba); await pg.waitForSelector('#conteudo > .prog-faixa'); assert.match(await pg.locator('#conteudo > .prog-faixa').innerText(), txt, aba); }
+  await pg.goto(BASE + '#/elegibilidade'); await pg.locator('#conteudo > .prog-faixa').click(); await pg.waitForURL(/checklist\?g=elegibilidade/); await pg.waitForSelector('#g-elegibilidade details[open]');
+  await pg.locator('#g-elegibilidade .ci-t a').first().click(); await pg.waitForURL(/elegibilidade\?req=R01/); await pg.waitForSelector('article#R01 details[open]');
+  // um requisito confirmado na tela de origem sobe o bloco sem ninguém marcar nada no checklist
+  await pg.evaluate(async () => { const s = globalThis.__app.store; await s.gravar([{ col: 'requisitos', rec: { ...s.get('requisitos', 'R01'), status: 'atende' } }]); });
+  assert.equal((await pct()).eleg, 5); await pg.goto(BASE + '#/checklist?g=elegibilidade'); await pg.waitForSelector('#g-elegibilidade .ci-feito');
+  assert.equal(await pg.locator('#g-elegibilidade input[type=checkbox]').count(), 0, 'itens lidos de outras telas não têm caixa para marcar aqui');
+  // item próprio, com marcação manual
+  await pg.locator('button[data-a="novo-item"]').click(); await pg.locator('dialog[open] [name=titulo]').fill('Ensaio geral com a comissão interna (fictício)'); await enviarForm(pg);
+  await pg.waitForSelector('#g-proprios'); const antes = await pct(); assert.equal(antes.total, 120);
+  await pg.locator('.check-resumo .tile', { hasText: 'Itens próprios' }).click(); await pg.locator('#g-proprios input[data-ac="check-proprio"]').check();
+  await pg.waitForSelector('#g-proprios .check-g-pct:has-text("100%")'); assert.ok((await pct()).geral >= antes.geral);
+  // Painel, Hoje e relatório executivo mostram o mesmo número
+  const g = (await pct()).geral;
+  await pg.goto(BASE + '#/painel'); await pg.waitForSelector('.tiles'); assert.match(await pg.locator('.tile', { hasText: 'checklist geral' }).innerText(), new RegExp('^' + g + '%'));
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.prog-faixa'); assert.match(await pg.locator('.prog-faixa', { hasText: 'Checklist geral' }).innerText(), new RegExp('^' + g + '%'));
+  await pg.goto(BASE + '#/relatorios?t=executivo'); await pg.waitForSelector('#relatorio'); assert.match(await pg.locator('#relatorio').innerText(), new RegExp('Checklist geral\\s+' + g + '% da preparação'));
+  // leitor vê, mas não marca
+  await pg.selectOption('select[data-ac="trocar-perfil"]', 'rep_discente'); await pg.goto(BASE + '#/checklist?g=visita'); await pg.waitForSelector('#g-visita details[open]');
+  assert.equal(await pg.locator('#g-visita input[data-ac="agenda-check"]:not([disabled])').count(), 0); assert.equal(await pg.locator('button[data-a="novo-item"]').count(), 0);
+  await pg.emulateMedia({ media: 'print' }); const pdf = await pg.pdf({ preferCSSPageSize: true }); await writeFile(join(SAIDA, 'checklist-geral.pdf'), pdf); assert.ok(pdf.length > 8000); await c4.close();
+});
+
+await caso('modo de equipe sem configuração é exibido explicitamente e preserva o trabalho local', async () => {
+  const c2 = await nav.newContext(); const pg = vigiar(await c2.newPage());
+  await pg.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const CONFIG = { modo: 'equipe', supabaseUrl: '', supabaseAnonKey: '', projeto: 'integra-cu' };" }));
+  await pg.goto(BASE + '#/admin'); await pg.waitForSelector('#config');
+  assert.match(await pg.locator('#topo-info').innerText(), /Modo de equipe não configurado — trabalhando localmente, sem sincronização/);
+  assert.match(await pg.locator('#config').innerText(), /NÃO configurado/); await c2.close();
+});
+
+assert.deepEqual(errosJS, [], 'sem erros de script durante os testes');
+await nav.close(); srv.close();
+const falhas = resultados.filter(r => r[0] !== 'ok');
+console.log(`\n${resultados.length - falhas.length} de ${resultados.length} casos de interface aprovados.`);
+process.exit(falhas.length ? 1 : 0);

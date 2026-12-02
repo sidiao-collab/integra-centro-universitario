@@ -1,0 +1,47 @@
+// Peças comuns às telas: faixa de recomendação, botão de ação recomendada e glossário.
+import { esc, hojeISO, dialogo } from '../ui.js';
+import { recomendacaoDaTela, estadoDe } from '../logic/recomendacoes.js';
+
+/** Troca {id_do_cargo} pelo nome do cargo. */
+export const comCargos = (app, texto) => esc(texto).replace(/\{([a-z_0-9]+)\}/g, (_, id) => esc(app.cargo(id)));
+
+/** Botão (ou link) que executa a ação recomendada de um item. */
+export function botaoAcao(app, acao, cls = 'btn primario') {
+  if (!acao) return '';
+  if (acao.tipo === 'link') return `<a class="${cls}" href="${app.link(acao.aba, acao.params)}">${esc(acao.rotulo)}</a>`;
+  const a = { cartao: 'cartao', evidencia: 'evidencia', 'nova-ev': 'nova-ev-cartao', mover: 'mover-para' }[acao.tipo];
+  return `<button class="${cls}" data-a="${a}" data-id="${esc(acao.alvo)}"${acao.destino ? ` data-d="${acao.destino}"` : ''}>${esc(acao.rotulo)}</button>`;
+}
+
+/** Faixa "Recomendação" no topo de cada tela: o que fazer agora, por quê e o botão para fazer. */
+export function faixaRecomendacao(app) {
+  const r = recomendacaoDaTela(app.aba, estadoDe(app.store), app.perfil(), hojeISO(), app.cat, app.versao);
+  if (!r) return '';
+  let botao = '';
+  if (r.item) botao = botaoAcao(app, r.item.acao);
+  else if (r.link) botao = `<a class="btn primario" href="${app.link(r.link.aba, r.link.params)}">${esc(r.rotulo)}</a>`;
+  else if (r.cartao) botao = `<button class="btn primario" data-a="cartao" data-id="${esc(r.cartao)}">${esc(r.rotulo)}</button>`;
+  else if (r.indicador) botao = `<button class="btn primario" data-a="indicador" data-id="${esc(r.indicador)}">${esc(r.rotulo)}</button>`;
+  else if (r.acao) botao = `<button class="btn primario" data-a="${esc(r.acao)}">${esc(r.rotulo)}</button>`;
+  return `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">${comCargos(app, r.texto)}</p><p class="rec-motivo">${comCargos(app, r.motivo || '')}</p></div>${botao}</aside>`;
+}
+
+export const GLOSSARIO = {
+  CI: ['Conceito Institucional (CI)', 'Nota de 1 a 5 que a comissão do Inep atribui à instituição na visita. Para virar centro universitário a lei pede CI 4 ou mais; a meta interna da Integra é 5.'],
+  IAIE: ['Instrumento de avaliação (IAIE)', 'O roteiro que a comissão do Inep usa na visita: 50 indicadores em 5 eixos. Cada indicador recebe nota de 1 a 5.'],
+  indicador: ['Indicador', 'Cada item avaliado pela comissão (ex.: 4.1 Titulação do corpo docente). O sistema mostra o que cada nota exige.'],
+  eixo: ['Eixo', 'Grupo de indicadores com peso próprio na nota final: planejamento e avaliação (10%), desenvolvimento institucional (30%), políticas acadêmicas (10%), políticas de gestão (20%) e infraestrutura (30%).'],
+  NSA: ['Não se aplica (NSA)', 'Indicador que a própria regra do instrumento dispensa para a instituição (por exemplo, polos EaD quando não há polos). Só sai do cálculo com justificativa validada pelo PI.'],
+  requisito: ['Requisito de elegibilidade', 'Condição legal para pedir a transformação (ex.: oito cursos reconhecidos). Diferente dos indicadores: não dá nota, mas pode impedir o pedido.'],
+  evidencia: ['Evidência', 'Documento ou dado que prova o que foi feito: relatório, ata, convênio, registro agregado. Fica guardado no repositório da Faculdade; aqui registramos onde está.'],
+  aceite: ['Critério de aceite', 'O que precisa estar pronto para a entrega ser aprovada. Quem aprova confere esse critério antes de concluir.'],
+  PI: ['Procurador(a) Institucional (PI)', 'Pessoa que representa a Faculdade no e-MEC e responde pela validação regulatória.'],
+  CPA: ['CPA', 'Comissão Própria de Avaliação: conduz a autoavaliação institucional com autonomia.'],
+  NDE: ['NDE', 'Núcleo Docente Estruturante: grupo de professores que acompanha e propõe revisões do projeto do curso.'],
+  PDI: ['PDI', 'Plano de Desenvolvimento Institucional 2026–2030: metas e políticas da Faculdade.'],
+  'data-base': ['Data-base', 'Dia de referência dos números (por exemplo, quantos docentes havia naquela data).'],
+  quem: ['Quem faz e quem aprova', 'Toda entrega tem uma pessoa que faz e outra que aprova. Nas entregas críticas, não pode ser a mesma pessoa.'],
+};
+/** Botão "?" que abre a explicação de um termo. */
+export const termo = (chave, rotulo) => `${rotulo ? esc(rotulo) + ' ' : ''}<button class="gloss" data-a="glossario" data-id="${chave}" aria-label="O que é ${esc(GLOSSARIO[chave]?.[0] || chave)}?">?</button>`;
+export function abrirGlossario(chave) { const g = GLOSSARIO[chave]; if (g) dialogo({ titulo: g[0], corpo: `<p>${esc(g[1])}</p><p><a href="#/ajuda" data-fechar>Ver todos os termos e o passo a passo</a></p>` }); }

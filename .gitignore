@@ -1,0 +1,6 @@
+node_modules/
+tests/saida/
+*.log
+# Exportações do projeto podem conter informação interna: nunca versionar.
+integra-cu-*.json
+integra-cu-*.csv
