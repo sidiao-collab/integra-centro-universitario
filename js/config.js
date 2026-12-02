@@ -1,12 +1,9 @@
-// Copie para js/config.js e ajuste. Este arquivo é PÚBLICO (GitHub Pages).
-// Use apenas a URL do projeto e a chave pública ("anon" / publishable) do Supabase.
-// NUNCA coloque aqui a chave service_role, senhas ou tokens.
+// Configuração PÚBLICA do site (GitHub Pages). Contém apenas a URL do projeto e a chave publicável do Supabase.
+// NUNCA coloque aqui a chave secreta (service_role / sb_secret_...), senhas ou tokens.
 export const CONFIG = {
-  // 'local'  → modo demonstrativo: dados só neste navegador.
-  // 'equipe' → modo de equipe: exige supabaseUrl e supabaseAnonKey abaixo.
-  modo: 'local',
-  supabaseUrl: '',        // ex.: 'https://xxxxxxxx.supabase.co'
-  supabaseAnonKey: '',    // chave pública (anon/publishable)
-  projeto: 'integra-cu',  // identificador do projeto na tabela "projetos"
-  urlRetorno: '',         // opcional; padrão: endereço atual (ex.: https://USUARIO.github.io/REPOSITORIO/)
+  modo: 'equipe',           // 'local' = demonstração, dados só no navegador · 'equipe' = login e dados compartilhados
+  supabaseUrl: 'https://wtogysiswstcvvnfkqzx.supabase.co',
+  supabaseAnonKey: 'sb_publishable_WskyRF7DcDOqjv_c3aXNMw_cKPd0Mgs', // chave publicável: sem login e sem designação não lê nem grava nada (RLS)
+  projeto: 'integra-cu',
+  urlRetorno: 'https://sidiao-collab.github.io/integra-centro-universitario/',
 };

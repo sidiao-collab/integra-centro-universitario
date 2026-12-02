@@ -18,6 +18,7 @@ const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (!u.pathname.startsWith(PREFIXO)) { pedidos404.push(u.pathname); res.writeHead(404).end('fora do subdiretório'); return; }
   let rel = normalize(decodeURIComponent(u.pathname.slice(PREFIXO.length))) || 'index.html'; if (rel === '.' || rel.endsWith('/')) rel = 'index.html';
+  if (rel === 'js/config.js') rel = 'js/config.example.js'; // os testes rodam sempre no modo local, qualquer que seja a configuração publicada
   try { const dados = await readFile(join(RAIZ, rel)); res.writeHead(200, { 'content-type': MIME[extname(rel)] || 'application/octet-stream' }).end(dados); }
   catch { pedidos404.push(u.pathname); res.writeHead(404).end('não encontrado'); }
 });

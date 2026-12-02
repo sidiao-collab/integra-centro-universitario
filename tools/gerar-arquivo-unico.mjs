@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const raiz = new URL('..', import.meta.url).pathname, ler = f => readFileSync(raiz + f, 'utf8');
 const dataLogo = 'data:image/png;base64,' + readFileSync(raiz + 'assets/logo-integra.png').toString('base64');
-const r = await build({ entryPoints: [raiz + 'js/main.js'], bundle: true, format: 'iife', write: false, minify: true, charset: 'utf8', target: 'es2020', external: ['https://*'], legalComments: 'none' });
+const r = await build({ entryPoints: [raiz + 'js/main.js'], bundle: true, format: 'iife', write: false, minify: true, charset: 'utf8', target: 'es2020', external: ['https://*'], plugins: [{ name: 'config-local', setup(b) { b.onResolve({ filter: /\/config\.js$/ }, () => ({ path: raiz + 'js/config.example.js' })); } }], legalComments: 'none' });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').split('assets/logo-integra.png').join(dataLogo);
 const css = ['css/marca.css', 'css/app.css'].map(ler).join('\n') + '\n@media print {\n' + ler('css/impressao.css').replace(/@page[^}]*}/, '') + '\n}\n@page { size: A4 portrait; margin: 16mm 14mm; }';
 const h = t => `'sha256-${createHash('sha256').update(t).digest('base64')}'`;
