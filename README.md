@@ -178,7 +178,7 @@ repositório e informe o caminho em `sdkUrl`.
 3. Em "Editar" registre a pessoa designada e a portaria. No modo de equipe os nomes ficam em tabela separada
    (`designacoes`), invisível ao perfil leitor, e a designação anterior é preservada com data de término.
 
-Papéis: **administrador institucional** (acessos; não atribui nota nem lê evidência restrita), **gestor acadêmico/PI**,
+Papéis: **administrador** (superadministrador: gerencia acessos e tem acesso integral, inclusive a todas as evidências e ao registro de notas; as regras de etapa — quem aprova, segregação nas entregas críticas — valem também para ele), **gestor acadêmico/PI**,
 **validador**, **executor** (com escopo por curso) e **leitor**.
 
 ## 6. Publicar no GitHub Pages

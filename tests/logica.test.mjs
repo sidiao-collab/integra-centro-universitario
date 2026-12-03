@@ -196,7 +196,7 @@ test('5. Odontologia envia, validador devolve com justificativa, executor comple
 });
 test('5b. usuário sem autorização não altera a nota nem lê o anexo restrito', async () => {
   const perfil = id => PERFIS.find(p => p.id === id);
-  for (const id of ['coord_enf', 'nupeex', 'rep_discente', 'admin_inst']) {
+  for (const id of ['coord_enf', 'nupeex', 'rep_discente']) {
     const s = await sessao(id), ind = s.get('indicadores', '3.5');
     await assert.rejects(s.gravar([{ col: 'indicadores', rec: { ...ind, nota: 5, justificativa: 'tentativa indevida de teste' }, acao: 'x' }]), /validadores|leitura/);
     assert.equal(s.get('indicadores', '3.5').nota, null);
@@ -206,7 +206,7 @@ test('5b. usuário sem autorização não altera a nota nem lê o anexo restrito
   assert.equal(podeLerEvidencia(perfil('coord_acad'), ev, cart), true, 'gestor/aprovador lê');
   assert.equal(podeLerEvidencia(perfil('coord_enf'), ev, cart), false, 'outra coordenação não lê');
   assert.equal(podeLerEvidencia(perfil('rep_discente'), ev, cart), false, 'leitor não lê');
-  assert.equal(podeLerEvidencia(perfil('admin_inst'), ev, cart), false, 'administrador de acessos não lê conteúdo restrito');
+  assert.equal(podeLerEvidencia(perfil('admin_inst'), ev, cart), true, 'superadministrador lê tudo'); assert.equal(podeLerEvidencia(perfil('admin_inst'), { ...ev, classificacao: 'sigiloso' }, cart), true, 'inclusive sigiloso');
   assert.equal(podeLerEvidencia(perfil('dir_geral'), { ...ev, classificacao: 'sigiloso' }, cart), false, 'sigiloso exige autorização nominal');
   assert.equal(podeLerEvidencia(perfil('dir_geral'), { ...ev, classificacao: 'sigiloso', autorizados: ['dir_geral'] }, cart), true);
   // escopo: coordenação de Enfermagem não edita cartão de Odontologia nem troca aprovador do próprio

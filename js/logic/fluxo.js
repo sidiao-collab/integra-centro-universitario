@@ -87,9 +87,8 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
   if (p === 'leitor' && col !== 'cartoes') return nao('Perfil de leitura não altera registros.');
   if (col === 'perfis') return p === 'admin' ? { ok: true } : nao('Somente o administrador institucional altera perfis e escopos.');
   if (col === 'indicadores') {
-    // Nota e aplicabilidade: apenas gestor acadêmico/PI e validadores. O administrador gere acessos, não avalia.
-    if (p === 'gestor' || p === 'validador') return { ok: true };
-    if (p === 'admin' && !antigo && novo.nota == null) return { ok: true }; // carga inicial, sem nota
+    // Nota e aplicabilidade: gestor acadêmico/PI, validadores e o administrador (superadministrador, acesso integral).
+    if (p === 'gestor' || p === 'validador' || p === 'admin') return { ok: true };
     return nao('Somente validadores e o gestor acadêmico/PI registram nota ou aplicabilidade.');
   }
   if (['requisitos', 'cursos', 'fontes', 'metas', 'config'].includes(col)) return p === 'gestor' || p === 'admin' ? { ok: true } : nao('Registro regulatório: alteração restrita ao gestor acadêmico/PI.');
@@ -114,7 +113,7 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
         if (novo.aprovador !== antigo.aprovador) return nao('O aprovador não pode ser trocado no ato da conclusão.');
         if (antigo.bloqueio) return nao('Cartão bloqueado: registre o desbloqueio antes de concluir.');
         if (antigo.critico && regras.segregacaoCriticos !== false && antigo.executor === perfil.id) return nao('Entrega crítica: executor e validador devem ser pessoas distintas.');
-      } else if (['concluido', 'validacao'].includes(antigo.fase) && !(aprov || p === 'gestor')) return nao('Devolução e reabertura cabem ao aprovador ou ao gestor acadêmico/PI.');
+      } else if (['concluido', 'validacao'].includes(antigo.fase) && !(aprov || p === 'gestor' || p === 'admin')) return nao('Devolução e reabertura cabem ao aprovador ou ao gestor acadêmico/PI.');
     }
     if (ehGestor(perfil)) return { ok: true };
     if (p === 'leitor') {
@@ -141,12 +140,12 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
 export function podeLerEvidencia(perfil, ev, cartoes = []) {
   if (!perfil) return false;
   if (ev.classificacao === 'interno') return true;
-  if (perfil.papel === 'gestor') return true;
+  if (perfil.papel === 'gestor' || perfil.papel === 'admin') return true; // gestor/PI e superadministrador leem todas
   if (ev.responsavel === perfil.id) return true;
   if (ev.classificacao === 'sigiloso') return (ev.autorizados || []).includes(perfil.id);
   // restrito: validadores e quem executa/aprova cartão vinculado
   if (perfil.papel === 'validador') return true;
-  if (perfil.papel === 'leitor' || perfil.papel === 'admin') return false;
+  if (perfil.papel === 'leitor') return false;
   return cartoes.some(c => (c.evidencias || []).includes(ev.id) && (c.executor === perfil.id || c.aprovador === perfil.id));
 }
 export const CLASSIFICACOES = { interno: 'Interno (equipe do projeto)', restrito: 'Restrito (executor, validadores, gestor)', sigiloso: 'Sigiloso (gestor/PI e autorizados nominais)' };

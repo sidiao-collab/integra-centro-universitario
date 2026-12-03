@@ -22,11 +22,11 @@ declare eu text := m.perfil_id; cls text := coalesce(ev->>'classificacao', 'rest
 begin
   if m.user_id is null then return false; end if;
   if cls = 'interno' then return true; end if;
-  if m.papel = 'gestor' then return true; end if;
+  if m.papel in ('gestor', 'admin') then return true; end if;   -- gestor/PI e superadministrador leem todas
   if ev->>'responsavel' = eu then return true; end if;
   if cls = 'sigiloso' then return coalesce(ev->'autorizados', '[]'::jsonb) ? eu; end if;
   if m.papel = 'validador' then return true; end if;
-  if m.papel in ('leitor', 'admin') then return false; end if;
+  if m.papel = 'leitor' then return false; end if;
   return exists (
     select 1 from public.registros c
     where c.projeto = m.projeto and c.col = 'cartoes'
@@ -72,9 +72,7 @@ begin
   end if;
 
   if p_col = 'indicadores' then
-    if papel in ('gestor', 'validador') then return null; end if;
-    -- carga inicial: o administrador cria o registro vazio, mas nunca atribui nota
-    if papel = 'admin' and antigo is null and coalesce(novo->>'nota', '') = '' then return null; end if;
+    if papel in ('gestor', 'validador', 'admin') then return null; end if;   -- admin = superadministrador
     return 'Somente validadores e o gestor acadêmico/PI registram nota ou aplicabilidade.';
   end if;
 
@@ -108,7 +106,7 @@ begin
           return 'Entrega crítica: executor e validador devem ser pessoas distintas.';
         end if;
       elsif fa in ('concluido', 'validacao') then
-        if not (aprov or papel = 'gestor') then return 'Devolução e reabertura cabem ao aprovador ou ao gestor acadêmico/PI.'; end if;
+        if not (aprov or papel in ('gestor', 'admin')) then return 'Devolução e reabertura cabem ao aprovador ou ao gestor acadêmico/PI.'; end if;
       end if;
     end if;
 

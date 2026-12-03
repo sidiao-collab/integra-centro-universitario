@@ -85,13 +85,13 @@ test('SQL 3. duas contas: envio, devolução com justificativa, complementação
 
 test('SQL 4. usuário sem autorização não altera a nota nem acessa o anexo restrito', async () => {
   const i = await ler(U.enf, 'indicadores', '3.5');
-  for (const u of [U.enf, U.odo, U.leitor, U.admin]) await assert.rejects(lote(u, [op('indicadores', { ...i.dados, nota: 5 }, i.versao)]), /NEGADO/);
+  for (const u of [U.enf, U.odo, U.leitor]) await assert.rejects(lote(u, [op('indicadores', { ...i.dados, nota: 5 }, i.versao)]), /NEGADO/);
   assert.equal((await ler(U.acad, 'indicadores', '3.5')).dados.nota, null);
   await lote(U.pi, [op('indicadores', { ...i.dados, nota: 3, justificativa: 'nota fictícia' }, i.versao, 'avaliação interna')]);
   assert.equal((await ler(U.enf, 'indicadores', '3.5')).dados.nota, 3);
   // evidência restrita: a linha simplesmente não existe para quem não tem autorização (RLS)
   assert.ok(await ler(U.odo, 'evidencias', 'EV-0001')); assert.ok(await ler(U.acad, 'evidencias', 'EV-0001'));
-  assert.equal(await ler(U.enf, 'evidencias', 'EV-0001'), undefined); assert.equal(await ler(U.leitor, 'evidencias', 'EV-0001'), undefined); assert.equal(await ler(U.admin, 'evidencias', 'EV-0001'), undefined);
+  assert.equal(await ler(U.enf, 'evidencias', 'EV-0001'), undefined); assert.equal(await ler(U.leitor, 'evidencias', 'EV-0001'), undefined); assert.ok(await ler(U.admin, 'evidencias', 'EV-0001'), 'superadministrador lê tudo');
   const anexo = uid => como(uid, async () => (await db.query(`select app.pode_ler_anexo('${P}/EV-0001/relatorio.pdf') as ok`)).rows[0].ok);
   assert.equal(await anexo(U.odo), true); assert.equal(await anexo(U.acad), true);
   assert.equal(await anexo(U.enf), false); assert.equal(await anexo(U.leitor), false); assert.equal(await anexo(U.fora), false);
