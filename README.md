@@ -120,6 +120,10 @@ direto do disco. Depois de alterar o código, regenere com `npm install && npm r
 Se `modo: 'equipe'` estiver definido sem URL/chave, o cabeçalho mostra **"Modo de equipe não configurado —
 trabalhando localmente, sem sincronização"**. O sistema nunca simula sincronização.
 
+> **Situação em 02/12/2026:** o modo de equipe está ativo neste repositório (`js/config.js` aponta para o projeto Supabase
+> `integra-centro-universitario`, região São Paulo). Migrações 0001–0003 aplicadas, cadastro aberto desligado e endereço de
+> retorno configurado. Manual do usuário: `docs/Manual-do-Usuario.pdf`.
+
 ## 5. Criar a base do modo de equipe (Supabase)
 
 Quem executa: TI institucional, com a Direção Administrativo-Financeira ciente do plano contratado.
