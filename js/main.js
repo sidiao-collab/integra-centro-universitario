@@ -5,7 +5,7 @@ import { BackendLocal } from './backend-local.js';
 import { INDICADORES_2017, VERSAO_IAIE } from '../data/iaie-2017.js';
 import { baseInicial, CARTOES } from '../data/seed.js';
 import { PAPEIS, podeVerNomes } from './logic/fluxo.js';
-import { $, esc, toast, fmtData, qs, hojeISO, dialogo } from './ui.js';
+import { $, $$, esc, toast, fmtData, qs, hojeISO, dialogo } from './ui.js';
 import { itensHoje, urgentes, estadoDe, buscar } from './logic/recomendacoes.js';
 import { faixaRecomendacao, abrirGlossario } from './views/comum.js';
 import * as hoje from './views/hoje.js';
@@ -82,7 +82,7 @@ function navegacao() {
 function infoConta() {
   const meta = app.store.cfg('meta') || {}, p = app.perfil();
   const modo = app.estadoModo === 'equipe'
-    ? `<span class="chip modo-equipe" title="Dados no servidor do projeto">● Modo de equipe · ${esc(app.store.sessao?.email || '')}</span> <button class="btn mini" data-a="sair">Sair</button>`
+    ? `<span class="chip modo-equipe" title="Dados no servidor do projeto">● Modo de equipe · ${esc(app.store.sessao?.email || '')}</span> <button class="btn mini" data-a="trocar-senha">Trocar senha</button> <button class="btn mini" data-a="sair">Sair</button>`
     : app.estadoModo === 'equipe-sem-config'
       ? `<span class="chip alerta" title="js/config.js sem URL/chave do serviço">⚠ Modo de equipe não configurado — trabalhando localmente, sem sincronização</span>`
       : app.backend.volatil ? `<span class="chip alerta">⚠ Este navegador bloqueou o armazenamento: nada será guardado ao fechar. Exporte em Relatórios.</span>`
@@ -145,6 +145,7 @@ const GLOBAIS = {
   glossario: (app, el) => abrirGlossario(el.dataset.id),
   conta: () => abrirConta(), mais: () => abrirMais(), buscar: () => abrirBusca(),
   sair: app => app.backend.sair(),
+  'trocar-senha': app => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('#abas').innerHTML = ''; $('#barra').innerHTML = ''; telaSenha(app.backend, { obrigatoria: false }); },
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.tagName === 'SELECT' || !app.store) return;
@@ -176,16 +177,82 @@ async function instalarPacotes() {
 }
 
 // ---------------------------------------------------------------- telas de acesso (modo de equipe)
-function telaAcesso(b, msg = '') {
+const SENHA_OK = s => s.length >= 8 && /[A-Za-zÀ-ÿ]/.test(s) && /\d/.test(s);
+const codigoDoLink = () => (new URLSearchParams(location.search).get('convite') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+function telaAcesso(b, aba = codigoDoLink() ? 'criar' : 'entrar') {
+  const cod = codigoDoLink(), criar = aba === 'criar';
   $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Acesso da equipe</h2>
-    <p>Informe o e-mail institucional convidado pelo administrador. Você receberá um link de acesso; não há senha neste sistema.</p>
-    <form id="f-login" class="formulario"><div class="f-campo"><label for="lg">E-mail institucional</label><input id="lg" type="email" required autocomplete="email"></div>
-    <p class="f-erro" role="alert"${msg ? '' : ' hidden'}>${esc(msg)}</p><div class="f-acoes"><button class="btn primario">Enviar link de acesso</button></div></form></section>`;
-  $('#f-login').addEventListener('submit', async e => {
-    e.preventDefault(); const er = $('.f-erro');
-    try { await b.entrar($('#lg').value.trim()); er.hidden = false; er.className = 'f-ok'; er.textContent = 'Se o e-mail estiver convidado, o link chegará em instantes. Abra-o neste mesmo navegador.'; }
+    <div class="abas-acesso" role="group" aria-label="Escolha"><button type="button" class="btn${criar ? '' : ' primario'}" data-aba="entrar" aria-pressed="${!criar}">Entrar</button><button type="button" class="btn${criar ? ' primario' : ''}" data-aba="criar" aria-pressed="${criar}">Criar conta</button></div>
+    ${criar ? `<p>${cod ? 'Você recebeu um <strong>convite</strong>: preencha os dados e o acesso é liberado na hora.' : 'Preencha os dados. Com <strong>código de convite</strong>, o acesso é liberado na hora; sem código, o administrador aprova o seu cadastro.'}</p>
+    <form id="f-cad" class="formulario">
+      <div class="f-campo"><label for="cn">Nome completo</label><input id="cn" required maxlength="120" autocomplete="name"></div>
+      <div class="f-campo"><label for="ce">E-mail</label><input id="ce" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></div>
+      <div class="f-campo"><label for="cc">Cargo ou setor na Faculdade</label><input id="cc" required maxlength="120" placeholder="Ex.: Coordenação de Enfermagem"></div>
+      <div class="f-campo"><label for="s1">Crie uma senha</label><input id="s1" type="password" required minlength="8" autocomplete="new-password"><small>Pelo menos 8 caracteres, com letras e números.</small></div>
+      <div class="f-campo"><label for="s2">Repita a senha</label><input id="s2" type="password" required minlength="8" autocomplete="new-password"><label class="f-check"><input type="checkbox" id="ver-senha"> Mostrar as senhas</label></div>
+      <div class="f-campo"><label for="ck">Código de convite <small>(se você recebeu um)</small></label><input id="ck" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(cod)}"></div>
+      <p class="f-erro" role="alert" hidden></p><div class="f-acoes"><button class="btn primario">Criar minha conta</button></div></form>`
+    : `<p>Entre com o seu e-mail e a sua senha. Ainda não tem conta? Toque em <strong>Criar conta</strong>.</p>
+    <form id="f-login" class="formulario"><div class="f-campo"><label for="lg">E-mail</label><input id="lg" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></div>
+    <div class="f-campo"><label for="ls">Senha</label><input id="ls" type="password" required autocomplete="current-password">
+      <label class="f-check"><input type="checkbox" id="ver-senha"> Mostrar a senha</label></div>
+    <p class="f-erro" role="alert" hidden></p><div class="f-acoes"><button class="btn primario">Entrar</button></div></form>
+    <p class="nota">Esqueceu a senha? Fale com o administrador do sistema (Coordenação Acadêmica).</p>`}</section>`;
+  $$('[data-aba]').forEach(x => x.addEventListener('click', () => telaAcesso(b, x.dataset.aba)));
+  $('#ver-senha').addEventListener('change', e => { for (const i of ['#ls', '#s1', '#s2']) if ($(i)) $(i).type = e.target.checked ? 'text' : 'password'; });
+  const er = $('.f-erro'), falha = (m, foco) => { er.hidden = false; er.textContent = m; foco?.focus(); };
+  $('#f-login')?.addEventListener('submit', async e => {
+    e.preventDefault(); const bt = $('#f-login button.primario'); bt.disabled = true; er.hidden = true;
+    try { await b.entrar($('#lg').value.trim().toLowerCase(), $('#ls').value); location.reload(); }
+    catch (err) { falha(err.message, $('#ls')); bt.disabled = false; }
+  });
+  $('#f-cad')?.addEventListener('submit', async e => {
+    e.preventDefault(); const a = $('#s1').value;
+    if (a !== $('#s2').value) return falha('As duas senhas não são iguais.', $('#s2'));
+    if (!SENHA_OK(a)) return falha('Use pelo menos 8 caracteres, com letras e números.', $('#s1'));
+    const bt = $('#f-cad button.primario'); bt.disabled = true; er.hidden = true;
+    try {
+      const r = await b.cadastrar({ nome: $('#cn').value.trim(), email: $('#ce').value.trim().toLowerCase(), senha: a, cargo: $('#cc').value.trim(), codigo: $('#ck').value.trim() });
+      if (r.aviso) sessionStorage.setItem('integra-cu:aviso-convite', r.aviso);
+      location.replace(location.pathname + location.hash);
+    } catch (err) { falha(err.message); bt.disabled = false; }
+  });
+  (criar ? $('#cn') : $('#lg')).focus();
+}
+/** Conta criada, ainda sem cargo: aguarda o administrador ou usa um código de convite. */
+async function telaPendente(b, email) {
+  let aviso = sessionStorage.getItem('integra-cu:aviso-convite') || ''; sessionStorage.removeItem('integra-cu:aviso-convite');
+  try { const r = await b.pedirAcesso(); if (r.estado !== 'pendente') return location.reload(); } catch (e) { aviso = aviso || e.message; }
+  $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Cadastro aguardando aprovação</h2>
+    <p>Sua conta <strong>${esc(email)}</strong> foi criada. Falta o administrador (Coordenação Acadêmica) aprovar o cadastro e definir o seu cargo. Você pode fechar esta página e voltar depois.</p>
+    ${aviso ? `<p class="f-erro" role="alert">${esc(aviso)}</p>` : ''}
+    <div class="f-acoes"><button class="btn primario" id="p-ver">Verificar agora</button><button class="btn" data-a="sair" id="p-sair">Sair</button></div>
+    <form id="f-conv" class="formulario"><div class="f-campo"><label for="pk">Tem um código de convite?</label><input id="pk" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" required></div>
+      <p class="f-erro" role="alert" id="pk-erro" hidden></p><div class="f-acoes"><button class="btn">Usar o código</button></div></form></section>`;
+  $('#p-ver').addEventListener('click', () => location.reload()); $('#p-sair').addEventListener('click', () => b.sair());
+  $('#f-conv').addEventListener('submit', async e => {
+    e.preventDefault(); const er = $('#pk-erro');
+    try { const r = await b.pedirAcesso({ codigo: $('#pk').value.trim() }); if (r.estado === 'pendente') { er.hidden = false; er.textContent = r.aviso || 'Código não aceito.'; } else location.reload(); }
     catch (err) { er.hidden = false; er.textContent = err.message; }
   });
+}
+/** Troca de senha: obrigatória no primeiro acesso (senha provisória) e disponível depois em Conta. */
+function telaSenha(b, { obrigatoria = true } = {}) {
+  $('#conteudo').innerHTML = `<section class="painel estreito"><h2>${obrigatoria ? 'Crie a sua senha' : 'Trocar a senha'}</h2>
+    <p>${obrigatoria ? 'Você entrou com a senha provisória. Antes de continuar, escolha uma senha só sua.' : 'Escolha a nova senha.'} Use pelo menos 8 caracteres, com letras e números.</p>
+    <form id="f-senha" class="formulario"><div class="f-campo"><label for="s1">Nova senha</label><input id="s1" type="password" required minlength="8" autocomplete="new-password"></div>
+    <div class="f-campo"><label for="s2">Repita a nova senha</label><input id="s2" type="password" required minlength="8" autocomplete="new-password">
+      <label class="f-check"><input type="checkbox" id="ver-senha"> Mostrar as senhas</label></div>
+    <p class="f-erro" role="alert" hidden></p><div class="f-acoes"><button class="btn primario">Salvar a senha e continuar</button>${obrigatoria ? '<button type="button" class="btn" id="s-sair">Sair</button>' : '<button type="button" class="btn" id="s-voltar">Cancelar</button>'}</div></form></section>`;
+  $('#ver-senha').addEventListener('change', e => { for (const i of ['#s1', '#s2']) $(i).type = e.target.checked ? 'text' : 'password'; });
+  $('#s-sair')?.addEventListener('click', () => b.sair()); $('#s-voltar')?.addEventListener('click', () => location.reload());
+  $('#f-senha').addEventListener('submit', async e => {
+    e.preventDefault(); const er = $('.f-erro'), a = $('#s1').value, c = $('#s2').value; er.hidden = false;
+    if (a !== c) { er.textContent = 'As duas senhas não são iguais.'; return; }
+    if (!SENHA_OK(a)) { er.textContent = 'Use pelo menos 8 caracteres, com letras e números.'; return; }
+    try { await b.definirSenha(a); location.reload(); } catch (err) { er.textContent = err.message; }
+  });
+  $('#s1').focus();
 }
 
 async function iniciar() {
@@ -197,6 +264,7 @@ async function iniciar() {
       const logado = await backend.conectar();
       app.backend = backend; app.estadoModo = 'equipe';
       if (!logado) { $('#topo-info').innerHTML = '<span class="chip modo-equipe">Modo de equipe</span>'; return telaAcesso(backend); }
+      if (backend.precisaDefinirSenha()) { $('#topo-info').innerHTML = '<span class="chip modo-equipe">Modo de equipe</span>'; return telaSenha(backend); }
     } catch (e) {
       $('#conteudo').innerHTML = `<section class="painel erro"><h2>Serviço da equipe indisponível</h2><p>${esc(e.message)}</p><p>Nenhum dado foi alterado. Tente novamente; se persistir, avise o administrador institucional.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`;
       return;
@@ -209,7 +277,7 @@ async function iniciar() {
   try { await app.store.iniciar(); }
   catch (e) { $('#conteudo').innerHTML = `<section class="painel erro"><h2>Falha ao carregar o projeto</h2><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`; return; }
   if (backend.modo === 'equipe') {
-    if (app.store.sessao?.semDesignacao) { $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Conta sem designação</h2><p>Você entrou como ${esc(app.store.sessao.email)}, mas ainda não há papel atribuído a esta conta. Peça ao administrador institucional para designá-la em Fontes e administração.</p><button class="btn" data-a="sair">Sair</button></section>`; return; }
+    if (app.store.sessao?.semDesignacao) return telaPendente(backend, app.store.sessao.email);
     (await backend.nomes()).forEach(n => app.nomes.set(n.perfil_id, n.nome));
     if (app.store.vazio()) {
       const adm = app.perfil()?.papel === 'admin';
@@ -223,6 +291,7 @@ async function iniciar() {
     }
   }
   await instalarPacotes();
+  if (backend.modo === 'equipe' && app.perfil()?.papel === 'admin') backend.admin('listar_solicitacoes').then(l => { if (l?.length) toast(`${l.length} cadastro(s) aguardando a sua aprovação: abra Mais › Fontes e administração › Perfis.`, 'ok'); }).catch(() => {});
   if (backend.recuperado) toast('Os dados locais estavam ilegíveis. Uma cópia foi preservada neste navegador e a base inicial foi recarregada.', 'erro');
   app.store.on(() => { if (!document.querySelector('dialog[open]')) render(); else app.pendenteRender = true; });
   document.addEventListener('dlg-fechado', () => { if (app.pendenteRender && !document.querySelector('dialog[open]')) { app.pendenteRender = false; render(); } });

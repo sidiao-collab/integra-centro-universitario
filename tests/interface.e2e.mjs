@@ -369,6 +369,51 @@ await caso('modo de equipe sem configuração é exibido explicitamente e preser
   assert.match(await pg.locator('#config').innerText(), /NÃO configurado/); await c2.close();
 });
 
+await caso('modo de equipe: criar conta por convite ou aguardar aprovação; entrar com e-mail e senha', async () => {
+  const c3 = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await c3.newPage());
+  await pg.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu' };" }));
+  // Serviço de mentira (massa de teste): contas e pedidos ficam na sessão do navegador. Convite válido: BOMCONVITE1.
+  await pg.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+    const K='sdk-teste', ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"contas":{},"eu":null,"chamadas":[]}'), gravar=e=>sessionStorage.setItem(K,JSON.stringify(e));
+    const sessao=e=>e.eu?{user:{id:'u-'+e.eu,email:e.eu,user_metadata:{nome:e.contas[e.eu].nome}}}:null;
+    const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>{const e=ler();return{data:t==='membros'&&e.eu&&e.contas[e.eu].cargo?{perfil_id:e.contas[e.eu].cargo,papel:'executor',cursos:[],ativo:true}:null,error:null}},then:(ok)=>ok({data:[],error:null})};return q;};
+    export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),
+      rpc:async(fn,a)=>{const e=ler();e.chamadas.push([fn,a]);let r={data:null,error:null};
+        if(fn==='solicitar_acesso'){const c=e.contas[e.eu];if(c.cargo)r.data='membro';else if(a.p_codigo){if(a.p_codigo.toUpperCase().replace(/[^A-Z0-9]/g,'')==='BOMCONVITE1'){c.cargo='biblioteca';r.data='aprovado'}else r={data:null,error:{message:'NEGADO:Código de convite não encontrado. Confira com quem enviou.'}}}else{c.pedido={nome:a.p_nome,cargo:a.p_cargo||c.pedido?.cargo};r.data='pendente'}}
+        gravar(e);return r},
+      auth:{getSession:async()=>({data:{session:sessao(ler())}}),
+      signUp:async({email,password,options})=>{const e=ler();if(e.contas[email])return{data:{},error:{message:'User already registered'}};e.contas[email]={senha:password,nome:options.data.nome};e.eu=email;gravar(e);return{data:{session:sessao(e)},error:null}},
+      signInWithPassword:async({email,password})=>{const e=ler();if(!e.contas[email]||e.contas[email].senha!==password)return{data:{},error:{message:'Invalid login credentials'}};e.eu=email;gravar(e);return{data:{session:sessao(e)},error:null}},
+      signOut:async()=>{const e=ler();e.eu=null;gravar(e);return{}}}});` }));
+  const estado = () => pg.evaluate(() => JSON.parse(sessionStorage.getItem('sdk-teste')));
+  const cad = async (nome, email, cargo, s1, s2, cod) => { await pg.fill('#cn', nome); await pg.fill('#ce', email); await pg.fill('#cc', cargo); await pg.fill('#s1', s1); await pg.fill('#s2', s2); if (cod != null) await pg.fill('#ck', cod); await pg.click('#f-cad button.primario'); };
+  // (a) sem convite: cria a conta e fica aguardando aprovação
+  await pg.goto(BASE); await pg.waitForSelector('#f-login'); assert.match(await pg.locator('#conteudo').innerText(), /Entre com o seu e-mail e a sua senha/);
+  assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sem rolagem lateral no celular');
+  await pg.fill('#lg', 'ninguem@exemplo.invalid'); await pg.fill('#ls', 'qualquer1'); await pg.click('#f-login button.primario'); await pg.waitForSelector('.f-erro:not([hidden])'); assert.match(await pg.locator('.f-erro').innerText(), /E-mail ou senha incorretos/);
+  await pg.click('[data-aba="criar"]'); await pg.waitForSelector('#f-cad'); assert.match(await pg.locator('#conteudo').innerText(), /sem código, o administrador aprova/);
+  await cad('Pessoa Fictícia Um', ' Um@Exemplo.invalid ', 'Coordenação de teste', 'minhasenha9', 'outrasenha9'); await pg.waitForSelector('.f-erro:not([hidden])'); assert.match(await pg.locator('.f-erro').innerText(), /não são iguais/);
+  await cad('Pessoa Fictícia Um', ' Um@Exemplo.invalid ', 'Coordenação de teste', 'somenteletras', 'somenteletras'); assert.match(await pg.locator('.f-erro').innerText(), /letras e números/);
+  await cad('Pessoa Fictícia Um', ' Um@Exemplo.invalid ', 'Coordenação de teste', 'minhasenha9', 'minhasenha9');
+  await pg.waitForSelector('text=Cadastro aguardando aprovação'); assert.match(await pg.locator('#conteudo').innerText(), /um@exemplo\.invalid[\s\S]*administrador[\s\S]*aprovar/);
+  let e = await estado(); assert.deepEqual(e.contas['um@exemplo.invalid'].pedido, { nome: 'Pessoa Fictícia Um', cargo: 'Coordenação de teste' });
+  await pg.reload(); await pg.waitForSelector('text=Cadastro aguardando aprovação'); e = await estado(); assert.equal(e.contas['um@exemplo.invalid'].pedido.cargo, 'Coordenação de teste', 'reabrir não apaga o cargo informado');
+  // código errado mantém pendente e explica; código certo libera
+  await pg.fill('#pk', 'ERRADO123'); await pg.click('#f-conv button'); await pg.waitForSelector('#pk-erro:not([hidden])'); assert.match(await pg.locator('#pk-erro').innerText(), /não encontrado/);
+  await pg.fill('#pk', 'bomconvite1'); await pg.click('#f-conv button'); await pg.waitForSelector('text=Projeto ainda sem dados'); // passou do acesso: conta com cargo, base vazia
+  await pg.click('[data-a="sair"]').catch(() => {}); await pg.evaluate(() => { const s = JSON.parse(sessionStorage.getItem('sdk-teste')); s.eu = null; sessionStorage.setItem('sdk-teste', JSON.stringify(s)); });
+  // (b) link de convite: abre direto em "Criar conta", com o código preenchido, e libera na hora
+  await pg.goto(BASE.replace(/\/$/, '/') + '?convite=bomconvite1'); await pg.waitForSelector('#f-cad'); assert.equal(await pg.inputValue('#ck'), 'BOMCONVITE1'); assert.match(await pg.locator('#conteudo').innerText(), /Você recebeu um convite/);
+  await cad('Pessoa Fictícia Dois', 'dois@exemplo.invalid', 'Biblioteca', 'outrasenha7', 'outrasenha7'); await pg.waitForSelector('text=Projeto ainda sem dados');
+  assert.ok(!pg.url().includes('convite='), 'o código sai do endereço depois do cadastro');
+  // (c) e-mail repetido e login normal
+  await pg.evaluate(() => { const s = JSON.parse(sessionStorage.getItem('sdk-teste')); s.eu = null; sessionStorage.setItem('sdk-teste', JSON.stringify(s)); }); await pg.goto(BASE); await pg.reload(); await pg.waitForSelector('#f-login');
+  await pg.click('[data-aba="criar"]'); await cad('Outra Pessoa', 'dois@exemplo.invalid', 'X', 'outrasenha7', 'outrasenha7', ''); await pg.waitForSelector('.f-erro:not([hidden])'); assert.match(await pg.locator('.f-erro').innerText(), /já tem conta/);
+  await pg.click('[data-aba="entrar"]'); await pg.fill('#lg', 'Dois@exemplo.invalid'); await pg.fill('#ls', 'outrasenha7'); await pg.check('#ver-senha'); assert.equal(await pg.getAttribute('#ls', 'type'), 'text');
+  await pg.click('#f-login button.primario'); await pg.waitForSelector('text=Projeto ainda sem dados');
+  await c3.close();
+});
+
 assert.deepEqual(errosJS, [], 'sem erros de script durante os testes');
 await nav.close(); srv.close();
 const falhas = resultados.filter(r => r[0] !== 'ok');

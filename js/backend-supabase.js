@@ -8,16 +8,66 @@ export class BackendSupabase {
 
   async conectar() {
     const { createClient } = await import(this.cfg.sdkUrl || 'https://esm.sh/@supabase/supabase-js@2');
-    this.sb = createClient(this.cfg.supabaseUrl, this.cfg.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    this.sb = createClient(this.cfg.supabaseUrl, this.cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     const { data } = await this.sb.auth.getSession();
     this.sessaoAuth = data.session;
     return !!data.session;
   }
   urlRetorno() { return this.cfg.urlRetorno || location.origin + location.pathname; }
-  /** Login por link enviado ao e-mail. shouldCreateUser:false → só entra quem foi convidado. */
-  async entrar(email) {
-    const { error } = await this.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: this.urlRetorno() } });
-    if (error) throw new Error('Não foi possível enviar o link de acesso: ' + error.message);
+  /** Login por e-mail e senha. Não há cadastro aberto: a conta é criada pelo administrador, com senha provisória. */
+  async entrar(email, senha) {
+    const { data, error } = await this.sb.auth.signInWithPassword({ email, password: senha });
+    if (error) {
+      const m = error.message || '';
+      if (/invalid login credentials/i.test(m)) throw new Error('E-mail ou senha incorretos. Confira os dois; se esqueceu a senha, peça ao administrador uma nova senha provisória.');
+      if (/email not confirmed/i.test(m)) throw new Error('Esta conta ainda não foi liberada. Avise o administrador.');
+      if (/rate limit|too many/i.test(m)) throw new Error('Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.');
+      throw new Error('Não foi possível entrar: ' + m);
+    }
+    this.sessaoAuth = data.session;
+  }
+  /** Cadastro individual: a pessoa cria a própria conta. Sem convite válido, fica aguardando a aprovação do administrador. */
+  async cadastrar({ nome, email, senha, cargo, codigo }) {
+    const { data, error } = await this.sb.auth.signUp({ email, password: senha, options: { data: { nome } } });
+    if (error) {
+      const m = error.message || '';
+      if (/already registered|already exists/i.test(m)) throw new Error('Este e-mail já tem conta. Use a aba "Entrar".');
+      if (/signups? not allowed|disabled/i.test(m)) throw new Error('O cadastro está fechado no momento. Fale com o administrador.');
+      if (/at least|weak|should be|password/i.test(m)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+      if (/rate limit|too many/i.test(m)) throw new Error('Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.');
+      throw new Error('Não foi possível criar a conta: ' + m);
+    }
+    if (!data.session) throw new Error('Não foi possível concluir o cadastro com este e-mail. Se você já tem conta, use a aba "Entrar"; se não, fale com o administrador.');
+    this.sessaoAuth = data.session;
+    return this.pedirAcesso({ nome, cargo, codigo });
+  }
+  /** Registra o pedido de acesso (ou usa o convite). Retorna { estado: 'membro'|'aprovado'|'pendente', aviso? }. */
+  async pedirAcesso({ nome = '', cargo = '', codigo = '' } = {}) {
+    const chamar = cod => this.sb.rpc('solicitar_acesso', { p_projeto: this.cfg.projeto, p_nome: nome || this.sessaoAuth?.user?.user_metadata?.nome || '', p_cargo: cargo, p_codigo: cod || null });
+    let { data, error } = await chamar(codigo);
+    if (error && codigo) {
+      const aviso = (error.message || '').replace(/^NEGADO:/, ''); ({ data, error } = await chamar(''));
+      if (!error) return { estado: data, aviso };
+    }
+    if (error) throw new Error((error.message || 'Falha ao registrar o pedido de acesso.').replace(/^NEGADO:/, ''));
+    return { estado: data };
+  }
+  async admin(fn, args = {}) {
+    const { data, error } = await this.sb.rpc(fn, { p_projeto: this.cfg.projeto, ...args });
+    if (error) throw new Error((error.message || 'Operação não concluída.').replace(/^NEGADO:/, ''));
+    return data;
+  }
+  /** Primeiro acesso: a senha provisória precisa ser trocada por uma senha pessoal. */
+  precisaDefinirSenha() { return !!this.sessaoAuth && this.sessaoAuth.user?.user_metadata?.senha_provisoria === true; }
+  async definirSenha(nova) {
+    const { data, error } = await this.sb.auth.updateUser({ password: nova, data: { senha_provisoria: false } });
+    if (error) {
+      const m = error.message || '';
+      if (/different from the old/i.test(m)) throw new Error('A nova senha precisa ser diferente da senha provisória.');
+      if (/at least|weak|should be/i.test(m)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+      throw new Error('Não foi possível gravar a senha: ' + m);
+    }
+    if (data?.user && this.sessaoAuth) this.sessaoAuth.user = data.user;
   }
   async sair() { await this.sb.auth.signOut(); location.reload(); }
 

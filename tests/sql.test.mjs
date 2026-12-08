@@ -21,6 +21,7 @@ await db.exec(`
 `);
 await db.exec(sql('0001_esquema.sql'));
 await db.exec(sql('0002_regras.sql'));
+await db.exec(sql('0004_cadastro_convites.sql')); await db.exec(sql('0004_cadastro_convites.sql')); // idempotente
 await db.exec(`
   insert into auth.users values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
@@ -139,4 +140,42 @@ test('SQL 7. membros e designações: só o administrador designa; leitor não r
   assert.equal(d.length, 2); assert.ok(d[0].ate !== null && d[1].ate === null, 'designação anterior preservada com data de término');
   assert.equal((await como(U.leitor, () => db.query('select count(*)::int n from public.designacoes'))).rows[0].n, 0);
   assert.equal((await como(U.odo, () => db.query('select count(*)::int n from public.membros'))).rows[0].n, 1, 'executor só vê a própria designação de acesso');
+});
+
+test('SQL 8. cadastro por convite ou por aprovação: sem um dos dois, a conta não lê nada', async () => {
+  const N1 = '00000000-0000-4000-8000-0000000000a1', N2 = '00000000-0000-4000-8000-0000000000a2', N3 = '00000000-0000-4000-8000-0000000000a3';
+  await db.exec(`insert into auth.users values ('${N1}','nova1@teste.invalid'),('${N2}','nova2@teste.invalid'),('${N3}','nova3@teste.invalid')`);
+  const n = uid => como(uid, async () => (await db.query('select count(*)::int n from public.registros')).rows[0].n);
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  // (a) aprovação: pede acesso, fica pendente e sem leitura; o administrador aprova com cargo
+  assert.equal(await n(N1), 0);
+  assert.equal((await rpc(N1, `select public.solicitar_acesso($1,'Pessoa Fictícia Um','Coordenação de Farmácia') r`, [P]))[0].r, 'pendente');
+  assert.equal(await n(N1), 0, 'pendente não lê nada');
+  await assert.rejects(rpc(N1, `select * from public.solicitacoes`), /permission denied/); await assert.rejects(rpc(N1, `select * from public.convites`), /permission denied/);
+  await assert.rejects(rpc(U.acad, `select * from public.listar_solicitacoes($1)`, [P]), /Somente o administrador/);
+  await assert.rejects(rpc(N1, `select public.aprovar_solicitacao($1,$2,'pi','gestor','{*}')`, [P, N1]), /Somente o administrador/);
+  const pend = await rpc(U.admin, `select * from public.listar_solicitacoes($1)`, [P]);
+  assert.deepEqual(pend.map(x => [x.email, x.nome, x.cargo]), [['nova1@teste.invalid', 'Pessoa Fictícia Um', 'Coordenação de Farmácia']]);
+  await rpc(U.admin, `select public.aprovar_solicitacao($1,$2,'biblioteca','executor','{}')`, [P, N1]);
+  assert.ok(await n(N1) > 200, 'aprovada passa a ler'); assert.equal((await rpc(U.admin, `select * from public.listar_solicitacoes($1)`, [P])).length, 0);
+  assert.equal((await rpc(N1, `select public.solicitar_acesso($1) r`, [P]))[0].r, 'membro');
+  assert.equal((await rpc(U.admin, `select nome from public.designacoes where perfil_id='biblioteca' and ate is null`))[0].nome, 'Pessoa Fictícia Um');
+  // (b) convite: só o administrador cria; não cria administrador; código vale uma vez
+  await assert.rejects(rpc(U.acad, `select public.criar_convite($1,'ti','executor','{}')`, [P]), /Somente o administrador/);
+  await assert.rejects(rpc(U.admin, `select public.criar_convite($1,'x','admin','{*}')`, [P]), /não cria administrador/);
+  const cod = (await rpc(U.admin, `select public.criar_convite($1,'ti','executor','{}','para a TI') c`, [P]))[0].c; assert.match(cod, /^[A-Z0-9]{10}$/);
+  await assert.rejects(rpc(N2, `select public.solicitar_acesso($1,'Pessoa Dois','', 'CODIGOERRADO')`, [P]), /não encontrado/);
+  assert.equal((await rpc(N2, `select public.solicitar_acesso($1,'Pessoa Fictícia Dois','',$2) r`, [P, ' ' + cod.toLowerCase().replace(/(.{5})/, '$1-') + ' ']))[0].r, 'aprovado', 'aceita minúsculas, hífen e espaços');
+  assert.ok(await n(N2) > 200); assert.equal((await rpc(N2, `select perfil_id, papel from public.membros where user_id=$1`, [N2]))[0].perfil_id, 'ti');
+  await assert.rejects(rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','',$2)`, [P, cod]), /já foi usado/); assert.equal(await n(N3), 0);
+  const lista = await rpc(U.admin, `select * from public.listar_convites($1)`, [P]); assert.equal(lista[0].usado_por_email, 'nova2@teste.invalid');
+  // (c) convite vencido e revogado
+  const c2 = (await rpc(U.admin, `select public.criar_convite($1,'infra','executor','{}') c`, [P]))[0].c;
+  await db.exec(`update public.convites set expira_em = now() - interval '1 day' where codigo='${c2}'`);
+  await assert.rejects(rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','',$2)`, [P, c2]), /venceu/);
+  const c3 = (await rpc(U.admin, `select public.criar_convite($1,'infra','executor','{}') c`, [P]))[0].c; await rpc(U.admin, `select public.revogar_convite($1,$2)`, [P, c3]);
+  await assert.rejects(rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','',$2)`, [P, c3]), /não encontrado/);
+  // (d) recusa
+  await rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','Setor X')`, [P]); await rpc(U.admin, `select public.recusar_solicitacao($1,$2)`, [P, N3]);
+  assert.equal((await rpc(U.admin, `select * from public.listar_solicitacoes($1)`, [P])).length, 0); assert.equal(await n(N3), 0);
 });

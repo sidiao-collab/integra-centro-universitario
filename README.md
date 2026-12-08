@@ -124,6 +124,18 @@ trabalhando localmente, sem sincronização"**. O sistema nunca simula sincroniz
 > `integra-centro-universitario`, região São Paulo). Migrações 0001–0003 aplicadas, cadastro aberto desligado e endereço de
 > retorno configurado. Manual do usuário: `docs/Manual-do-Usuario.pdf`.
 
+## Acesso da equipe: e-mail e senha, por convite ou aprovação
+
+Não há envio de e-mail no acesso. Cada pessoa cria a própria conta (nome, e-mail, cargo e senha) em **Criar conta**:
+
+- **com convite**: o administrador gera o convite em *Fontes e administração › Perfis › Convidar uma pessoa*, escolhe o cargo e envia
+  o link (botões "Copiar mensagem" e "WhatsApp"). Quem abre o link cria a senha e entra já com o cargo. Vale para uma pessoa, por 14 dias;
+- **sem convite**: o cadastro fica em *Cadastros aguardando aprovação* até o administrador escolher o cargo e aprovar. Enquanto isso a conta não lê nenhum dado.
+
+Requer a migração `0004_cadastro_convites.sql` e, no Supabase, *Authentication › Sign In / Providers*: **Allow new users to sign up** ligado
+e **Confirm email** desligado (a proteção é a aprovação do administrador e a RLS, não a confirmação por e-mail).
+Senha esquecida: o administrador redefine no painel do Supabase (não há recuperação por e-mail enquanto não houver SMTP próprio).
+
 ## 5. Criar a base do modo de equipe (Supabase)
 
 Quem executa: TI institucional, com a Direção Administrativo-Financeira ciente do plano contratado.

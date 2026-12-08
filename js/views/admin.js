@@ -52,7 +52,12 @@ function secPerfis(app) {
     <div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>Cargo</th><th>Papel</th><th>Escopo de cursos</th>${nomes ? '<th>Designado(a) · portaria</th>' : ''}<th><span class="sr">Ações</span></th></tr></thead><tbody>
     ${s.lista('perfis').map(x => `<tr><th scope="row">${esc(x.cargo)}</th><td>${esc(PAPEIS[x.papel])}</td><td>${x.cursos.includes('*') ? 'todos' : x.cursos.map(c => esc(s.get('cursos', c)?.nome || c)).join(', ') || 'apenas cartões atribuídos'}</td>${nomes ? `<td>${esc(app.nomes.get(x.id) || x.nome || 'não designado')}${x.portaria ? ' · ' + esc(x.portaria) : ''}</td>` : ''}<td>${adm ? `<button class="btn mini" data-a="editar-perfil" data-id="${x.id}">Editar</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
-    ${adm && equipe ? `<h3>Designar acesso a uma conta convidada</h3><form class="formulario" id="f-membro"><div class="f-campo"><label for="mb-e">E-mail já convidado</label><input id="mb-e" type="email" required></div><div class="f-campo"><label for="mb-p">Cargo</label><select id="mb-p">${s.lista('perfis').map(x => `<option value="${x.id}">${esc(x.cargo)}</option>`).join('')}</select></div><div class="f-acoes"><button class="btn primario">Designar com o papel e o escopo do cargo</button></div></form>` : ''}
+    ${adm && equipe ? `<div id="acessos" class="acessos"><h3>Cadastros aguardando aprovação</h3><div id="ac-pend" aria-live="polite"><p class="nota">Carregando…</p></div>
+      <h3>Convidar uma pessoa</h3><p>Escolha o cargo e gere um convite. A pessoa abre o link, cria a própria senha e já entra com o cargo certo. Cada convite vale para uma pessoa, por 14 dias.</p>
+      <form class="formulario" id="f-convite"><div class="f-campo"><label for="cv-p">Cargo</label><select id="cv-p">${s.lista('perfis').filter(x => x.papel !== 'admin').map(x => `<option value="${x.id}">${esc(x.cargo)}</option>`).join('')}</select></div>
+        <div class="f-campo"><label for="cv-n">Para quem é <small>(anotação sua; opcional)</small></label><input id="cv-n" maxlength="120"></div><div class="f-acoes"><button class="btn primario">Gerar convite</button></div></form>
+      <div id="ac-novo" aria-live="polite"></div><h3>Convites gerados</h3><div id="ac-conv"><p class="nota">Carregando…</p></div></div>
+    <h3>Designar ou trocar o cargo de uma conta já criada</h3><form class="formulario" id="f-membro"><div class="f-campo"><label for="mb-e">E-mail da conta</label><input id="mb-e" type="email" required></div><div class="f-campo"><label for="mb-p">Cargo</label><select id="mb-p">${s.lista('perfis').map(x => `<option value="${x.id}">${esc(x.cargo)}</option>`).join('')}</select></div><div class="f-acoes"><button class="btn primario">Designar com o papel e o escopo do cargo</button></div></form>` : ''}
   </section>`;
 }
 
@@ -74,6 +79,7 @@ export function render(app) {
 }
 export function depois(app, main) {
   const alvo = app.params.f || app.params.sec; if (alvo) requestAnimationFrame(() => document.getElementById(alvo)?.scrollIntoView({ block: 'start' }));
+  if ($('#acessos', main)) acessos(app, main);
   $('#f-membro', main)?.addEventListener('submit', async e => {
     e.preventDefault(); const perfil = app.store.get('perfis', $('#mb-p').value);
     const { error } = await app.backend.sb.rpc('definir_membro', { p_projeto: app.backend.cfg.projeto, p_email: $('#mb-e').value.trim(), p_perfil: perfil.id, p_papel: perfil.papel, p_cursos: perfil.cursos });
@@ -87,6 +93,53 @@ const camposFonte = [
   { n: 'natureza', r: 'Natureza', t: 'select', o: Object.entries(NAT) }, { n: 'vigencia', r: 'Vigência', t: 'text' }, { n: 'consulta', r: 'Data da consulta efetiva', t: 'date', ajuda: 'Preencha apenas se o texto foi de fato aberto e lido.' },
   { n: 'notas', r: 'O que foi conferido', t: 'area', req: true, linhas: 5 }, { n: 'divergenciasTxt', r: 'Divergências (uma por linha)', t: 'area' },
 ];
+
+/** Convites e aprovações de cadastro (somente administrador, modo de equipe). */
+function acessos(app, main) {
+  const b = app.backend, perfis = app.store.lista('perfis'), cargo = id => app.store.get('perfis', id)?.cargo || id;
+  const linkDe = cod => `${b.urlRetorno()}?convite=${cod}`;
+  const msgDe = (cod, pid) => `Faculdade Integra | Preparação para Centro Universitário\n\nVocê foi convidado(a) a acessar o sistema como ${cargo(pid)}.\n\n1. Abra: ${linkDe(cod)}\n2. Preencha nome, e-mail e crie a sua senha.\n3. Pronto: o acesso é liberado na hora.\n\nCódigo do convite: ${cod} (vale para uma pessoa, por 14 dias).`;
+  const erro = e => toast(e.message, 'erro');
+  async function pendentes() {
+    const alvo = $('#ac-pend', main); if (!alvo) return;
+    try {
+      const l = await b.admin('listar_solicitacoes');
+      alvo.innerHTML = l.length ? `<ul class="lista ac-lista">${l.map(x => `<li data-u="${esc(x.user_id)}"><div><strong>${esc(x.nome || '(sem nome)')}</strong> · ${esc(x.email)}<br><span class="meta">Informou: ${esc(x.cargo || 'não informado')} · pedido em ${fmtData(String(x.criado_em).slice(0, 10))}</span></div>
+        <div class="f-acoes"><label class="sr" for="ap-${esc(x.user_id)}">Cargo para ${esc(x.nome || x.email)}</label><select id="ap-${esc(x.user_id)}"><option value="">Escolha o cargo…</option>${perfis.map(p => `<option value="${p.id}">${esc(p.cargo)}</option>`).join('')}</select>
+        <button class="btn primario mini" data-k="aprovar">✓ Aprovar</button><button class="btn mini" data-k="recusar">✕ Recusar</button></div></li>`).join('')}</ul>` : '<p class="nota">Nenhum cadastro aguardando aprovação.</p>';
+    } catch (e) { alvo.innerHTML = `<p class="f-erro">${esc(e.message)}</p>`; }
+  }
+  async function convites() {
+    const alvo = $('#ac-conv', main); if (!alvo) return;
+    try {
+      const l = await b.admin('listar_convites'), agora = Date.now();
+      alvo.innerHTML = l.length ? `<ul class="lista ac-lista">${l.map(c => { const usado = !!c.usado_em, vencido = !usado && new Date(c.expira_em).getTime() < agora;
+        return `<li data-c="${esc(c.codigo)}" data-p="${esc(c.perfil_id)}"><div><strong>${esc(cargo(c.perfil_id))}</strong>${c.nota ? ' · ' + esc(c.nota) : ''}<br><span class="meta"><code>${esc(c.codigo)}</code> · ${usado ? `✓ usado por ${esc(c.usado_por_email || 'conta removida')}` : vencido ? '⚠ vencido' : `○ aguardando uso · vale até ${fmtData(String(c.expira_em).slice(0, 10))}`}</span></div>
+        ${usado ? '' : `<div class="f-acoes">${vencido ? '' : '<button class="btn mini" data-k="copiar">Copiar mensagem</button><button class="btn mini" data-k="zap">WhatsApp</button>'}<button class="btn mini" data-k="revogar">Cancelar convite</button></div>`}</li>`; }).join('')}</ul>` : '<p class="nota">Nenhum convite gerado ainda.</p>';
+    } catch (e) { alvo.innerHTML = `<p class="f-erro">${esc(e.message)}</p>`; }
+  }
+  const copiar = async txt => { try { await navigator.clipboard.writeText(txt); toast('Mensagem copiada. Cole no WhatsApp ou no e-mail da pessoa.', 'ok'); } catch { toast('Não foi possível copiar automaticamente; selecione o texto e copie.', 'erro'); } };
+  const zap = txt => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  $('#acessos', main).addEventListener('click', async e => {
+    const bt = e.target.closest('[data-k]'); if (!bt) return; const li = bt.closest('li'), k = bt.dataset.k;
+    try {
+      if (k === 'aprovar') { const p = app.store.get('perfis', li.querySelector('select').value); if (!p) return toast('Escolha o cargo antes de aprovar.', 'erro');
+        await b.admin('aprovar_solicitacao', { p_user: li.dataset.u, p_perfil: p.id, p_papel: p.papel, p_cursos: p.cursos }); toast(`Cadastro aprovado como ${p.cargo}.`, 'ok'); (await b.nomes()).forEach(n => app.nomes.set(n.perfil_id, n.nome)); return pendentes(); }
+      if (k === 'recusar') { await b.admin('recusar_solicitacao', { p_user: li.dataset.u }); toast('Cadastro recusado.', 'ok'); return pendentes(); }
+      if (k === 'revogar') { await b.admin('revogar_convite', { p_codigo: li.dataset.c }); toast('Convite cancelado.', 'ok'); return convites(); }
+      const txt = msgDe(li.dataset.c, li.dataset.p); if (k === 'copiar') return copiar(txt); if (k === 'zap') return zap(txt);
+    } catch (err) { erro(err); }
+  });
+  $('#f-convite', main).addEventListener('submit', async e => {
+    e.preventDefault(); const p = app.store.get('perfis', $('#cv-p', main).value);
+    try {
+      const cod = await b.admin('criar_convite', { p_perfil: p.id, p_papel: p.papel, p_cursos: p.cursos, p_nota: $('#cv-n', main).value.trim() });
+      $('#ac-novo', main).innerHTML = `<div class="recomendacao" data-c="${esc(cod)}" data-p="${esc(p.id)}"><p><strong>Convite pronto para ${esc(p.cargo)}.</strong> Envie o link abaixo para a pessoa:</p><p><code class="quebra">${esc(linkDe(cod))}</code></p></div>`;
+      $('#cv-n', main).value = ''; toast('Convite gerado. Use "Copiar mensagem" ou "WhatsApp" na lista abaixo.', 'ok'); convites();
+    } catch (err) { erro(err); }
+  });
+  pendentes(); convites();
+}
 
 export const acoes = {
   rolar: (app, el) => document.getElementById(el.dataset.alvo)?.scrollIntoView({ behavior: 'smooth' }),

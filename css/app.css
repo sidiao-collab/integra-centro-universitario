@@ -234,3 +234,8 @@ body { padding-bottom: 4.4rem; }
 .ci-t { margin: 0; font-weight: 600; } .ci-t a, .ci-t .link { font-weight: 600; } .ci-d { margin: .15rem 0 0; font-size: .84rem; color: var(--tinta-2); } .meta-l { margin-left: .3rem; }
 .ci-feito .ci-t, .ci-feito .ci-t a, .ci-feito .ci-t .link { color: var(--tinta-2); font-weight: 400; } .ci-alerta { background: var(--nao-f); }
 @media (min-width: 48rem) { .check-resumo { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); } }
+.f-campo .f-check input, .f-check input[type=checkbox] { width: auto; }
+
+.abas-acesso { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .25rem 0 .75rem; } .abas-acesso .btn { justify-content: center; min-height: 2.75rem; }
+.ac-lista li { display: grid; gap: .5rem; padding: .7rem 0; } .ac-lista select { min-width: 12rem; max-width: 100%; } .quebra { overflow-wrap: anywhere; }
+@media (min-width: 48rem) { .ac-lista li { grid-template-columns: 1fr auto; align-items: center; } }
