@@ -134,7 +134,7 @@ Não há envio de e-mail no acesso. Cada pessoa cria a própria conta (nome, e-m
 
 Requer a migração `0004_cadastro_convites.sql` e, no Supabase, *Authentication › Sign In / Providers*: **Allow new users to sign up** ligado
 e **Confirm email** desligado (a proteção é a aprovação do administrador e a RLS, não a confirmação por e-mail).
-Senha esquecida: o administrador redefine no painel do Supabase (não há recuperação por e-mail enquanto não houver SMTP próprio).
+Senha esquecida: o administrador define uma senha provisória em *Perfis › Senha esquecida*; no acesso seguinte a pessoa é obrigada a trocá-la.
 
 ## 5. Criar a base do modo de equipe (Supabase)
 

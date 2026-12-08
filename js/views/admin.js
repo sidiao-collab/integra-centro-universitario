@@ -57,6 +57,9 @@ function secPerfis(app) {
       <form class="formulario" id="f-convite"><div class="f-campo"><label for="cv-p">Cargo</label><select id="cv-p">${s.lista('perfis').filter(x => x.papel !== 'admin').map(x => `<option value="${x.id}">${esc(x.cargo)}</option>`).join('')}</select></div>
         <div class="f-campo"><label for="cv-n">Para quem é <small>(anotação sua; opcional)</small></label><input id="cv-n" maxlength="120"></div><div class="f-acoes"><button class="btn primario">Gerar convite</button></div></form>
       <div id="ac-novo" aria-live="polite"></div><h3>Convites gerados</h3><div id="ac-conv"><p class="nota">Carregando…</p></div></div>
+    <h3>Senha esquecida</h3><p>Defina uma senha provisória e informe à pessoa. No próximo acesso, o sistema obriga a criar uma senha nova.</p>
+      <form class="formulario" id="f-senha-adm"><div class="f-campo"><label for="rs-e">E-mail da conta</label><input id="rs-e" type="email" required autocapitalize="none" spellcheck="false"></div>
+        <div class="f-campo"><label for="rs-s">Senha provisória <small>(8 caracteres ou mais)</small></label><input id="rs-s" type="text" required minlength="8" autocomplete="off" autocapitalize="none" spellcheck="false"></div><div class="f-acoes"><button class="btn">Definir senha provisória</button></div></form>
     <h3>Designar ou trocar o cargo de uma conta já criada</h3><form class="formulario" id="f-membro"><div class="f-campo"><label for="mb-e">E-mail da conta</label><input id="mb-e" type="email" required></div><div class="f-campo"><label for="mb-p">Cargo</label><select id="mb-p">${s.lista('perfis').map(x => `<option value="${x.id}">${esc(x.cargo)}</option>`).join('')}</select></div><div class="f-acoes"><button class="btn primario">Designar com o papel e o escopo do cargo</button></div></form>` : ''}
   </section>`;
 }
@@ -80,6 +83,11 @@ export function render(app) {
 export function depois(app, main) {
   const alvo = app.params.f || app.params.sec; if (alvo) requestAnimationFrame(() => document.getElementById(alvo)?.scrollIntoView({ block: 'start' }));
   if ($('#acessos', main)) acessos(app, main);
+  $('#f-senha-adm', main)?.addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await app.backend.admin('redefinir_senha', { p_email: $('#rs-e', main).value.trim().toLowerCase(), p_senha: $('#rs-s', main).value }); e.target.reset(); toast('Senha provisória definida. Informe à pessoa; ela será obrigada a trocá-la ao entrar.', 'ok'); }
+    catch (err) { toast(err.message, 'erro'); }
+  });
   $('#f-membro', main)?.addEventListener('submit', async e => {
     e.preventDefault(); const perfil = app.store.get('perfis', $('#mb-p').value);
     const { error } = await app.backend.sb.rpc('definir_membro', { p_projeto: app.backend.cfg.projeto, p_email: $('#mb-e').value.trim(), p_perfil: perfil.id, p_papel: perfil.papel, p_cursos: perfil.cursos });

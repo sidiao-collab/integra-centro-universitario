@@ -6,8 +6,8 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 | Suíte | Arquivo | Resultado |
 |---|---|---|
 | Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 27 de 27 |
-| Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 7 de 7 |
-| Interface no navegador | `tests/interface.e2e.mjs` | 17 de 17 |
+| Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 8 de 8 |
+| Interface no navegador | `tests/interface.e2e.mjs` | 18 de 18 |
 | Verificador de acessibilidade axe-core, 12 telas e 2 diálogos, em celular e computador | execução avulsa | 0 violações |
 
 ## Executados
@@ -62,6 +62,15 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 | Blocos preenchidos contam como andamento no checklist; aprovação completa o item | lógica 11 | aprovado |
 | Base antiga recebe as 19 atividades uma única vez, sem duplicar nem perder cartões | interface | aprovado |
 | Quem preenche vê a atividade em Hoje, envia a referência, marca os blocos e a aba vai sozinha para aprovação; Agenda e Checklist refletem | interface | aprovado |
+
+## Acesso por e-mail e senha, convite e aprovação (08/12/2026)
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| Sem convite e sem aprovação a conta não lê nada; só o administrador lista, aprova, recusa, cria e cancela convites; convite vale uma vez e vence; convite pela tela não cria administrador; senha provisória só pelo administrador e só para contas do projeto | SQL 8 (PGlite, com dublês de `auth` e `pgcrypto`) | aprovado |
+| Telas Entrar / Criar conta / Cadastro aguardando aprovação; link de convite preenche o código; validação de senha; e-mail repetido | interface (serviço simulado) | aprovado |
+| Painel do administrador (aprovar, gerar convite, WhatsApp, senha provisória) | — | **não exercitado em navegador** |
+| Tudo acima contra o Supabase real (signUp sem confirmação de e-mail, `crypt` em `auth.users`) | — | **não exercitado** |
 
 ## Não executados
 

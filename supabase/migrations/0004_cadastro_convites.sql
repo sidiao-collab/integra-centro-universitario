@@ -135,6 +135,26 @@ begin
   delete from public.convites where projeto = p_projeto and codigo = upper(p_codigo) and usado_por is null;
 end $$;
 
+-- Senha esquecida: o administrador define uma senha provisória; no próximo acesso a pessoa é obrigada a trocá-la.
+-- Só alcança contas deste projeto (membros ou cadastros pendentes) e nunca outro administrador.
+create or replace function public.redefinir_senha(p_projeto text, p_email text, p_senha text) returns void
+language plpgsql security definer set search_path = public, app, extensions as $$
+declare m public.membros; alvo uuid; papel_alvo text;
+begin
+  m := app.exigir_admin(p_projeto);
+  if length(coalesce(p_senha, '')) < 8 then raise exception 'NEGADO:A senha provisória precisa ter pelo menos 8 caracteres.'; end if;
+  select id into alvo from auth.users where lower(email) = lower(trim(p_email));
+  if alvo is null then raise exception 'NEGADO:Não há conta com este e-mail.'; end if;
+  select papel into papel_alvo from public.membros where projeto = p_projeto and user_id = alvo;
+  if papel_alvo is null and not exists (select 1 from public.solicitacoes where projeto = p_projeto and user_id = alvo) then raise exception 'NEGADO:Esta conta não pertence a este projeto.'; end if;
+  if papel_alvo = 'admin' and alvo <> auth.uid() then raise exception 'NEGADO:A senha de outro administrador não é redefinida por aqui.'; end if;
+  update auth.users set encrypted_password = crypt(p_senha, gen_salt('bf')),
+    raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"senha_provisoria": true}'::jsonb, updated_at = now() where id = alvo;
+  insert into public.historico (projeto, quem, perfil_id, col, alvo, acao, detalhe) values (p_projeto, auth.uid(), m.perfil_id, 'membros', 'conta', 'senha provisória definida', '');
+end $$;
+revoke all on function public.redefinir_senha(text, text, text) from public, anon;
+grant execute on function public.redefinir_senha(text, text, text) to authenticated;
+
 revoke all on function public.solicitar_acesso(text, text, text, text), public.listar_solicitacoes(text), public.aprovar_solicitacao(text, uuid, text, text, text[]),
   public.recusar_solicitacao(text, uuid), public.criar_convite(text, text, text, text[], text, integer), public.listar_convites(text), public.revogar_convite(text, text) from public, anon;
 grant execute on function public.solicitar_acesso(text, text, text, text), public.listar_solicitacoes(text), public.aprovar_solicitacao(text, uuid, text, text, text[]),

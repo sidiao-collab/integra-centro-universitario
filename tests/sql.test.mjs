@@ -14,16 +14,17 @@ const P = 'integra-cu';
 
 await db.exec(`
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, encrypted_password text, raw_user_meta_data jsonb, updated_at timestamptz);
+  create schema extensions; create function extensions.gen_salt(text) returns text language sql as $$ select 'sal' $$; create function extensions.crypt(text, text) returns text language sql as $$ select 'hash:' || md5($1 || $2) $$; -- dublês de pgcrypto só para o teste
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role authenticated nologin; create role anon nologin;
-  grant usage on schema public, auth to authenticated, anon;
+  grant usage on schema public, auth, extensions to authenticated, anon;
 `);
 await db.exec(sql('0001_esquema.sql'));
 await db.exec(sql('0002_regras.sql'));
 await db.exec(sql('0004_cadastro_convites.sql')); await db.exec(sql('0004_cadastro_convites.sql')); // idempotente
 await db.exec(`
-  insert into auth.users values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
+  insert into auth.users (id, email) values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
   insert into public.membros (projeto, user_id, perfil_id, papel, cursos) values
     ('${P}', '${U.admin}', 'admin_inst', 'admin', '{*}'), ('${P}', '${U.acad}', 'coord_acad', 'gestor', '{*}'), ('${P}', '${U.pi}', 'pi', 'gestor', '{*}'),
@@ -144,7 +145,7 @@ test('SQL 7. membros e designações: só o administrador designa; leitor não r
 
 test('SQL 8. cadastro por convite ou por aprovação: sem um dos dois, a conta não lê nada', async () => {
   const N1 = '00000000-0000-4000-8000-0000000000a1', N2 = '00000000-0000-4000-8000-0000000000a2', N3 = '00000000-0000-4000-8000-0000000000a3';
-  await db.exec(`insert into auth.users values ('${N1}','nova1@teste.invalid'),('${N2}','nova2@teste.invalid'),('${N3}','nova3@teste.invalid')`);
+  await db.exec(`insert into auth.users (id, email) values ('${N1}','nova1@teste.invalid'),('${N2}','nova2@teste.invalid'),('${N3}','nova3@teste.invalid')`);
   const n = uid => como(uid, async () => (await db.query('select count(*)::int n from public.registros')).rows[0].n);
   const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
   // (a) aprovação: pede acesso, fica pendente e sem leitura; o administrador aprova com cargo
@@ -175,6 +176,13 @@ test('SQL 8. cadastro por convite ou por aprovação: sem um dos dois, a conta n
   await assert.rejects(rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','',$2)`, [P, c2]), /venceu/);
   const c3 = (await rpc(U.admin, `select public.criar_convite($1,'infra','executor','{}') c`, [P]))[0].c; await rpc(U.admin, `select public.revogar_convite($1,$2)`, [P, c3]);
   await assert.rejects(rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','',$2)`, [P, c3]), /não encontrado/);
+  // (e) senha esquecida: só o administrador, só contas do projeto, nunca outro administrador; marca a senha como provisória
+  await assert.rejects(rpc(U.acad, `select public.redefinir_senha($1,'nova1@teste.invalid','provisoria1')`, [P]), /Somente o administrador/);
+  await assert.rejects(rpc(U.admin, `select public.redefinir_senha($1,'nova1@teste.invalid','curta')`, [P]), /pelo menos 8/);
+  await assert.rejects(rpc(U.admin, `select public.redefinir_senha($1,'nova3@teste.invalid','provisoria1')`, [P]), /não pertence a este projeto/);
+  await rpc(U.admin, `select public.redefinir_senha($1,' Nova1@teste.invalid ','provisoria1')`, [P]);
+  const u1 = (await db.query(`select encrypted_password p, raw_user_meta_data m from auth.users where id='${N1}'`)).rows[0];
+  assert.match(u1.p, /^hash:/); assert.equal(u1.m.senha_provisoria, true); assert.ok(!JSON.stringify((await db.query(`select * from public.historico where acao='senha provisória definida'`)).rows).includes('provisoria1'), 'a senha não vai para o histórico');
   // (d) recusa
   await rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','Setor X')`, [P]); await rpc(U.admin, `select public.recusar_solicitacao($1,$2)`, [P, N3]);
   assert.equal((await rpc(U.admin, `select * from public.listar_solicitacoes($1)`, [P])).length, 0); assert.equal(await n(N3), 0);
