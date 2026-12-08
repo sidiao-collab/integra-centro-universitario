@@ -7,7 +7,7 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 |---|---|---|
 | Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 27 de 27 |
 | Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 8 de 8 |
-| Interface no navegador | `tests/interface.e2e.mjs` | 18 de 18 |
+| Interface no navegador | `tests/interface.e2e.mjs` | 19 de 19 |
 | Verificador de acessibilidade axe-core, 12 telas e 2 diálogos, em celular e computador | execução avulsa | 0 violações |
 
 ## Executados
@@ -71,6 +71,15 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 | Telas Entrar / Criar conta / Cadastro aguardando aprovação; link de convite preenche o código; validação de senha; e-mail repetido | interface (serviço simulado) | aprovado |
 | Painel do administrador (aprovar, gerar convite, WhatsApp, senha provisória) | — | **não exercitado em navegador** |
 | Tudo acima contra o Supabase real (signUp sem confirmação de e-mail, `crypt` em `auth.users`) | — | **não exercitado** |
+
+## Entrega em um passo e anexos no formulário (08/12/2026)
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| Formulário mostra só: o que é, anexar arquivo, link e caixa de conclusão; exige arquivo OU link; recusa arquivo acima de 20 MB | interface | aprovado |
+| Um envio grava a evidência com vários anexos, marca as subtarefas e manda a tarefa para aprovação | interface | aprovado |
+| Aprovar a tarefa aceita as evidências dela na mesma decisão | interface | aprovado |
+| Envio real do arquivo ao Storage do Supabase e abertura por URL assinada | — | **não exercitado** (os testes rodam no modo local, que registra só o nome do arquivo) |
 
 ## Não executados
 

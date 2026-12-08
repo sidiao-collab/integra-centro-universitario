@@ -73,7 +73,7 @@ await caso('duas contas: Odontologia envia evidência; validador devolve; execut
   await A.locator(`.cartao[data-id="${ID}"] .cartao-titulo`).click();
   await A.locator('dialog[open] button[data-ak="nova-ev"]').first().click();
   const f = A.locator('dialog[open] form.formulario');
-  await f.locator('[name=titulo]').fill('Relatório agregado fictício da clínica-escola'); await f.locator('[name=periodo]').fill('2026/2');
+  await f.locator('[name=titulo]').fill('Relatório agregado fictício da clínica-escola'); await f.locator('[name=concluir]').uncheck();
   assert.equal(await f.locator('[name=origem]').isVisible(), false, 'envio rápido: só três perguntas à vista');
   await f.locator('[name=referencia]').fill('https://repositorio.invalid/odo/relatorio-agregado'); await enviarForm(A);
   await A.waitForFunction(() => globalThis.__app.store.lista('evidencias').length === 1);
@@ -257,7 +257,7 @@ await caso('visão simples: coordenação vê Hoje com ação recomendada; evid�
   await pg.locator('.hoje-item button[data-a="nova-ev-cartao"]').tap();
   const f = pg.locator('dialog[open] form.formulario');
   assert.equal(await f.locator('.f-campo:visible').count(), 3, 'três perguntas visíveis');
-  await f.locator('[name=titulo]').fill('Escalas e supervisão agregadas (fictício)'); await f.locator('[name=periodo]').fill('2026/2'); await f.locator('[name=referencia]').fill('repositorio/enfermagem/escalas-2026-2');
+  await f.locator('[name=titulo]').fill('Escalas e supervisão agregadas (fictício)'); await f.locator('[name=concluir]').uncheck(); await f.locator('[name=referencia]').fill('repositorio/enfermagem/escalas-2026-2');
   await enviarForm(pg);
   await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'CUR-ENF-ACA').fase === 'execucao');   // iniciou sozinha, de "A planejar"
   const ev = await pg.evaluate(() => globalThis.__app.store.lista('evidencias')[0]);
@@ -350,7 +350,7 @@ await caso('planilha da visita: as abas entram como atividades (inclusive em bas
   await pg.selectOption('select[data-ac="trocar-perfil"]', 'cpa'); await pg.goto(BASE + '#/hoje?todos=1'); await pg.waitForSelector('.hoje-item');
   await pg.locator('.hoje-item:has-text("PLN-17") button[data-a="nova-ev-cartao"]').click();
   const f = pg.locator('dialog[open] form.formulario'); assert.match(await pg.locator('dialog[open] .intro').innerText(), /PLN-17[\s\S]*Aba "CPA" preenchida/);
-  await f.locator('[name=titulo]').fill('Planilha geral – aba CPA preenchida (fictício)'); await f.locator('[name=periodo]').fill('2026/2'); await f.locator('[name=referencia]').fill('repositorio/visita/planilha-geral.xlsx#CPA'); await enviarForm(pg);
+  await f.locator('[name=titulo]').fill('Planilha geral – aba CPA preenchida (fictício)'); await f.locator('[name=concluir]').uncheck(); await f.locator('[name=referencia]').fill('repositorio/visita/planilha-geral.xlsx#CPA'); await enviarForm(pg);
   await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-17').fase === 'execucao');
   await pg.waitForSelector('dialog[open] input[data-ak="sub"]'); assert.match(await pg.locator('dialog[open]').innerText(), /dados pessoais[\s\S]*repositório institucional privado/);
   for (let i = 0; i < 4; i++) { await pg.locator(`dialog[open] input[data-ak="sub"][data-i="${i}"]`).check(); await pg.waitForFunction(k => globalThis.__app.store.get('cartoes', 'PLN-17').subtarefas[k].ok, i); await pg.waitForSelector('dialog[open]'); }
@@ -359,6 +359,40 @@ await caso('planilha da visita: as abas entram como atividades (inclusive em bas
   assert.match(await pg.locator('#g-planilha .check-g-pct').innerText(), /^3%/); assert.match(await pg.locator('#g-planilha li', { hasText: 'aba "CPA"' }).innerText(), /em andamento[\s\S]*Aguardando aprovação/);
   await pg.goto(BASE + '#/agenda'); await pg.waitForSelector('#planilha-visita'); assert.match(await pg.locator('#planilha-visita').innerText(), /19 atividades[\s\S]*1 aguardando aprovação/);
   await c5.close();
+});
+
+await caso('entrega em um passo: título + arquivo anexado → tarefa vai para aprovação; aprovar aceita a evidência junto', async () => {
+  const c6 = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await c6.newPage());
+  await pg.setViewportSize({ width: 1280, height: 900 }); await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo');
+  await pg.selectOption('select[data-ac="trocar-perfil"]', 'cpa'); await pg.setViewportSize({ width: 390, height: 800 }); await pg.goto(BASE + '#/hoje?todos=1'); await pg.waitForSelector('.hoje-item');
+  await pg.locator('.hoje-item:has-text("PLN-17") button[data-a="nova-ev-cartao"]').click();
+  const f = pg.locator('dialog[open] form.formulario');
+  // só o essencial fica à vista: o que é, arquivo, link e a caixa de conclusão
+  assert.deepEqual(await f.locator(':scope > .f-campo > label, :scope > label.f-check').allInnerTexts().then(l => l.map(x => x.replace(/\s*\*$/, '').trim())), ['O que é?', 'Anexar arquivo (foto, PDF, planilha…)', 'Ou informe o link / a pasta onde está', 'Com este envio, minha parte está concluída: mandar para aprovação']);
+  assert.equal(await f.locator('[name=concluir]').isChecked(), true);
+  await f.locator('[name=titulo]').fill('Composição da CPA – portaria e planilha (fictício)'); await enviarForm(pg);
+  assert.match(await pg.locator('dialog[open] .f-erro').innerText(), /Anexe o arquivo ou informe o link/);
+  await f.locator('[name=arquivos]').setInputFiles([{ name: 'portaria-cpa.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 ficticio') }, { name: 'planilha aba CPA.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('ficticio') }]);
+  await enviarForm(pg); await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-17').fase === 'validacao');
+  const r = await pg.evaluate(() => { const s = globalThis.__app.store, c = s.get('cartoes', 'PLN-17'), e = s.get('evidencias', c.evidencias.at(-1)); return { sub: c.subtarefas.every(t => t.ok), env: !!c.enviadoEm, sit: e.situacao, per: e.periodo, anexos: e.anexos.map(a => a.nome), ref: e.referencia, id: e.id }; });
+  assert.deepEqual([r.sub, r.env, r.sit, r.anexos, r.ref], [true, true, 'enviada', ['portaria-cpa.pdf', 'planilha aba CPA.xlsx'], '']); assert.match(r.per, /^\d{4}\/[12]$/);
+  assert.equal(await pg.locator('dialog[open]').count(), 0, 'nada mais a fazer: o formulário fecha');
+  await pg.waitForSelector('.aviso-ok:has-text("enviada para")').catch(() => {});
+  // a evidência mostra os anexos e aceita mais arquivos
+  await pg.evaluate(id => globalThis.__app.abrirEvidencia(id), r.id); await pg.waitForSelector('dialog[open] dl.ficha'); assert.match(await pg.locator('dialog[open] dl.ficha').innerText(), /portaria-cpa\.pdf[\s\S]*planilha aba CPA\.xlsx/);
+  await pg.locator('dialog[open] input[data-ae="arquivo"]').setInputFiles([{ name: 'ata.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') }]);
+  await pg.waitForFunction(id => globalThis.__app.store.get('evidencias', id).anexos.length === 3, r.id); await fecharDialogos(pg);
+  // arquivo grande demais é recusado com mensagem clara
+  await pg.goto(BASE + '#/evidencias'); await pg.locator('button[data-a="nova-evidencia"]').click(); const g = pg.locator('dialog[open] form.formulario');
+  await g.locator('[name=titulo]').fill('Arquivo grande (fictício)'); await g.locator('[name=arquivos]').setInputFiles([{ name: 'enorme.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(21 * 1024 * 1024) }]); await enviarForm(pg);
+  assert.match(await pg.locator('dialog[open] .f-erro').innerText(), /passa de 20 MB/); await fecharDialogos(pg);
+  // quem aprova: uma decisão conclui a tarefa e aceita a evidência
+  await pg.setViewportSize({ width: 1280, height: 900 }); await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('select[data-ac="trocar-perfil"]'); await pg.selectOption('select[data-ac="trocar-perfil"]', 'dir_geral');
+  await pg.evaluate(() => globalThis.__app.abrirCartao('PLN-17')); await pg.waitForSelector('dialog[open] button[data-ak="mover"][data-d="concluido"]'); await pg.locator('dialog[open] button[data-ak="mover"][data-d="concluido"]').click();
+  await pg.waitForSelector('dialog[open] [name=aceiteVerificado]'); assert.match(await pg.locator('dialog[open] .intro').last().innerText(), /evidências desta tarefa são aceitas junto/);
+  await pg.locator('dialog[open] [name=aceiteVerificado]').check(); await enviarForm(pg);
+  await pg.waitForFunction(id => globalThis.__app.store.get('cartoes', 'PLN-17').fase === 'concluido' && globalThis.__app.store.get('evidencias', id).situacao === 'aceita', r.id);
+  await c6.close();
 });
 
 await caso('modo de equipe sem configuração é exibido explicitamente e preserva o trabalho local', async () => {

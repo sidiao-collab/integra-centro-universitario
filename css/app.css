@@ -239,3 +239,4 @@ body { padding-bottom: 4.4rem; }
 .abas-acesso { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .25rem 0 .75rem; } .abas-acesso .btn { justify-content: center; min-height: 2.75rem; }
 .ac-lista li { display: grid; gap: .5rem; padding: .7rem 0; } .ac-lista select { min-width: 12rem; max-width: 100%; } .quebra { overflow-wrap: anywhere; }
 @media (min-width: 48rem) { .ac-lista li { grid-template-columns: 1fr auto; align-items: center; } }
+.f-arquivo input[type=file] { width: 100%; padding: .6rem; border: 2px dashed var(--marca-1-linha, #b9c3df); border-radius: .5rem; background: var(--marca-1-suave, #e9edf7); min-height: 3rem; }

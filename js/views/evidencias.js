@@ -4,42 +4,68 @@
 import { esc, chip, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat } from '../ui.js';
 import { podeLerEvidencia, CLASSIFICACOES, ehGestor } from '../logic/fluxo.js';
 import { autoAposEvidencia } from '../logic/recomendacoes.js';
+import { agoraISO } from '../store.js';
 
 const SIT = { enviada: '… enviada — aguarda validação', aceita: '✓ aceita', devolvida: '↩ devolvida' };
 
-function campos(app) {
+const LIMITE_MB = 20;
+const semestre = () => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() < 6 ? 1 : 2}`; };
+const anexosDe = e => e.anexos?.length ? e.anexos : e.anexo ? [e.anexo] : [];
+function campos(app, { entrega = false } = {}) {
+  const equipe = app.backend.modo === 'equipe';
   const lista = [
-    { n: 'titulo', r: '1. O que é?', t: 'text', req: true, max: 200, ajuda: 'Ex.: Relatório agregado de atendimentos da clínica.' },
+    { n: 'titulo', r: 'O que é?', t: 'text', req: true, max: 200, ajuda: 'Ex.: Relatório de atendimentos da clínica – 2026/2.' },
+    { n: 'arquivos', r: 'Anexar arquivo (foto, PDF, planilha…)', t: 'file', ajuda: equipe ? `Pode escolher mais de um. Até ${LIMITE_MB} MB cada. Só quem tem autorização abre.` : 'Modo de demonstração: o arquivo não é guardado, fica só o nome.' },
+    { n: 'referencia', r: 'Ou informe o link / a pasta onde está', t: 'text', url: true, max: 500, ajuda: 'Opcional se você anexou o arquivo.' },
+    ...(entrega ? [{ n: 'concluir', r: 'Com este envio, minha parte está concluída: mandar para aprovação', t: 'check' }] : []),
+    { n: 'periodo', r: 'Período a que se refere', t: 'text', req: true, ajuda: 'Ex.: 2026/1; jan–jun/2026.' },
     { n: 'origem', r: 'Origem / autoria (setor, sistema, documento)', t: 'text', req: true },
-    { n: 'periodo', r: '2. De que período?', t: 'text', req: true, ajuda: 'Ex.: 2026/1; jan–jun/2026.' },
     { n: 'versao', r: 'Versão', t: 'text', req: true }, { n: 'unidade', r: 'Unidade (curso, clínica, laboratório, setor)', t: 'text' },
     { n: 'classificacao', r: 'Classificação de acesso', t: 'select', o: Object.entries(CLASSIFICACOES) },
     { n: 'validade', r: 'Validade / vencimento (se houver)', t: 'date' },
-    { n: 'referencia', r: '3. Onde está guardado?', t: 'text', url: true, req: true, max: 500, ajuda: 'Endereço ou pasta no repositório da Faculdade. Não cole aqui o conteúdo do documento.' },
     { n: 'descricao', r: 'Descrição (dados agregados)', t: 'area', ajuda: 'Sem nomes de pacientes, assistidos, estudantes ou valores individuais de folha. Prontuários e processos do NPJ nunca são anexados: use totais.' },
     { t: 'titulo', r: 'Vínculos — a mesma evidência pode servir a vários itens' },
     { n: 'indicadores', r: 'Indicadores', t: 'multi', o: app.opcoesIndicadores() }, { n: 'requisitos', r: 'Requisitos', t: 'multi', o: app.opcoesRequisitos() }, { n: 'cursos', r: 'Cursos', t: 'multi', o: app.opcoesCursos() },
   ];
-  // três perguntas primeiro; o restante vem preenchido e fica em "Mais campos"
-  const ESS = ['titulo', 'periodo', 'referencia'];
-  return [...ESS.map(n => lista.find(c => c.n === n)), ...lista.filter(c => !ESS.includes(c.n)).map(c => ({ ...c, av: true }))];
+  // o essencial primeiro (o que é + arquivo ou link); o restante já vem preenchido e fica em "Mais campos"
+  const ESS = ['titulo', 'arquivos', 'referencia', 'concluir'];
+  return [...ESS.map(n => lista.find(c => c.n === n)).filter(Boolean), ...lista.filter(c => !ESS.includes(c.n)).map(c => ({ ...c, av: true }))];
+}
+/** Confere e envia os arquivos escolhidos; devolve a lista de anexos a gravar na evidência. */
+async function enviarArquivos(app, id, arquivos) {
+  const grande = arquivos.find(a => a.size > LIMITE_MB * 1024 * 1024);
+  if (grande) throw new Error(`"${grande.name}" passa de ${LIMITE_MB} MB. Reduza o arquivo ou informe o link de onde ele está.`);
+  const out = [];
+  for (const arq of arquivos) out.push({ caminho: app.backend.modo === 'equipe' ? await app.backend.enviarAnexo(id, arq) : null, nome: arq.name, tamanho: arq.size });
+  return out;
 }
 const novoId = app => 'EV-' + String(app.store.lista('evidencias').map(e => Number(e.id.slice(3)) || 0).reduce((a, b) => Math.max(a, b), 0) + 1).padStart(4, '0');
 
 export function novaEvidencia(app, pre = {}) {
   const p = app.perfil();
   const cartao = pre.cartao && app.store.get('cartoes', pre.cartao);
-  dialogoForm({ titulo: 'Enviar evidência', campos: campos(app), enviar: 'Enviar',
-    intro: cartao ? `<p>Para a tarefa <strong>${esc(cartao.id)}</strong>. Entrega pedida: ${esc(cartao.produto || cartao.titulo)}</p><p class="nota">Vínculos com indicadores, requisitos e cursos já vêm preenchidos. Use dados agregados, sem nomes de pessoas.</p>` : '<p class="nota">Prefira enviar a partir da sua tarefa: os vínculos vêm preenchidos.</p>',
-    valores: { classificacao: 'restrito', versao: '1', origem: app.cargo(p.id), indicadores: pre.indicadores || [], requisitos: pre.requisitos || [], cursos: pre.cursos || [] },
+  const podeConcluir = !!cartao && !!cartao.aprovador && !cartao.bloqueio && ['planejar', 'fazer', 'execucao'].includes(cartao.fase) && (cartao.executor === p.id || ehGestor(p));
+  const cs = campos(app, { entrega: podeConcluir });
+  dialogoForm({ titulo: cartao ? 'Entregar: enviar evidência' : 'Enviar evidência', campos: cs, enviar: 'Enviar',
+    intro: cartao ? `<p>Para a tarefa <strong>${esc(cartao.id)}</strong>. Entrega pedida: ${esc(cartao.produto || cartao.titulo)}</p><p class="nota">Diga o que é e anexe o arquivo (ou informe o link). O resto já vem preenchido. Use dados agregados, sem nomes de pessoas.</p>` : '<p class="nota">Diga o que é e anexe o arquivo (ou informe o link). Prefira enviar a partir da sua tarefa: os vínculos vêm preenchidos.</p>',
+    valores: { classificacao: 'restrito', versao: '1', periodo: semestre(), concluir: podeConcluir, origem: app.cargo(p.id), indicadores: pre.indicadores || [], requisitos: pre.requisitos || [], cursos: pre.cursos || [] },
     async aoEnviar(v) {
-      const rec = { id: novoId(app), v: 0, ...v, responsavel: p.id, situacao: 'enviada', parecer: null, autorizados: [], anexo: null, criadaEm: hojeISO(), versoes: [] };
-      const mud = [{ col: 'evidencias', rec, acao: 'envio de evidência', detalhe: v.titulo }];
-      let auto = null;
-      if (pre.cartao) { const c = app.store.get('cartoes', pre.cartao); auto = autoAposEvidencia(c); mud.push({ col: 'cartoes', rec: { ...c, evidencias: [...c.evidencias, rec.id], ...(auto ? { fase: auto.fase } : {}) }, acao: auto ? 'automação' : 'evidência vinculada', detalhe: rec.id + (auto ? ' — ' + auto.motivo : '') }); }
-      await app.store.gravar(mud); // evidência, vínculo e início automático no mesmo lote
-      toast(`${rec.id} enviada.${auto ? ' A tarefa foi iniciada automaticamente.' : ''}`, 'ok');
-      if (pre.cartao) app.abrirCartao(pre.cartao);
+      const { arquivos = [], concluir, ...dados } = v;
+      if (!arquivos.length && !dados.referencia) throw new Error('Anexe o arquivo ou informe o link / a pasta onde ele está.');
+      const id = novoId(app), anexos = await enviarArquivos(app, id, arquivos);
+      const rec = { id, v: 0, ...dados, responsavel: p.id, situacao: 'enviada', parecer: null, autorizados: [], anexos, anexo: anexos[0] || null, criadaEm: hojeISO(), versoes: [] };
+      const mud = [{ col: 'evidencias', rec, acao: 'envio de evidência', detalhe: dados.titulo + (anexos.length ? ` (${anexos.length} anexo${anexos.length > 1 ? 's' : ''})` : '') }];
+      let aviso = '';
+      if (pre.cartao) {
+        const c = app.store.get('cartoes', pre.cartao), base = { ...c, evidencias: [...c.evidencias, rec.id] };
+        if (concluir && podeConcluir) { // entrega em um passo: evidência + subtarefas + envio para aprovação, no mesmo lote
+          mud.push({ col: 'cartoes', rec: { ...base, subtarefas: c.subtarefas.map(t => ({ ...t, ok: true })), fase: 'validacao', enviadoEm: agoraISO() }, acao: 'automação', detalhe: `${rec.id} — entrega em um passo: enviada para aprovação` });
+          aviso = ` Tarefa enviada para ${app.cargo(c.aprovador)} aprovar.`;
+        } else { const auto = autoAposEvidencia(c); mud.push({ col: 'cartoes', rec: { ...base, ...(auto ? { fase: auto.fase } : {}) }, acao: auto ? 'automação' : 'evidência vinculada', detalhe: rec.id + (auto ? ' — ' + auto.motivo : '') }); if (auto) aviso = ' A tarefa foi iniciada automaticamente.'; }
+      }
+      await app.store.gravar(mud);
+      toast(`${rec.id} enviada.${aviso}`, 'ok');
+      if (pre.cartao && !(concluir && podeConcluir)) app.abrirCartao(pre.cartao);
     } });
 }
 
@@ -54,7 +80,7 @@ export function abrirEvidencia(app, id) {
       <dt>Validade</dt><dd>${fmtData(e.validade)}${e.validade && diasAte(e.validade) < 60 ? ' ' + chip(diasAte(e.validade) < 0 ? '⚠ vencida' : '⚠ vence em ' + diasAte(e.validade) + ' dias', 'alerta') : ''}</dd>
       <dt>Responsável</dt><dd>${app.pessoa(e.responsavel)}</dd>
       <dt>Referência privada</dt><dd>${e.referencia ? (/^https?:\/\//i.test(e.referencia) ? `<a href="${esc(e.referencia)}" target="_blank" rel="noopener noreferrer">${esc(e.referencia)}</a>` : `<code>${esc(e.referencia)}</code>`) : '—'}</dd>
-      <dt>Anexo</dt><dd>${e.anexo ? `<button class="btn mini" data-ae="abrir-anexo">Abrir anexo (autorização conferida agora)</button>` : app.backend.modo === 'equipe' ? 'Nenhum.' : 'Anexos de arquivo só existem no modo de equipe; aqui vale a referência privada.'}</dd>
+      <dt>Anexos</dt><dd>${anexosDe(e).map((a, i) => a.caminho ? `<button class="btn mini" data-ae="abrir-anexo" data-i="${i}">📎 ${esc(a.nome)}</button>` : `<span class="chip">📎 ${esc(a.nome)} (demonstração: não guardado)</span>`).join(' ') || 'Nenhum.'}</dd>
       <dt>Descrição</dt><dd>${esc(e.descricao || '—')}</dd>
       <dt>Indicadores</dt><dd>${(e.indicadores || []).map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>
       <dt>Requisitos</dt><dd>${(e.requisitos || []).join(' · ') || '—'}</dd>
@@ -64,7 +90,7 @@ export function abrirEvidencia(app, id) {
     <div class="f-acoes">
       ${valida && e.situacao === 'enviada' ? '<button class="btn primario" data-ae="aceitar">✓ Aceitar</button><button class="btn" data-ae="devolver">↩ Devolver com justificativa</button>' : ''}
       ${dono && e.situacao !== 'aceita' ? '<button class="btn" data-ae="complementar">Complementar / nova versão</button>' : ''}
-      ${dono && app.backend.modo === 'equipe' && e.situacao !== 'aceita' ? '<label class="btn">Anexar arquivo <input type="file" data-ae="arquivo" hidden></label>' : ''}
+      ${dono && e.situacao !== 'aceita' ? '<label class="btn">📎 Anexar mais arquivos <input type="file" data-ae="arquivo" multiple class="sr"></label>' : ''}
       ${valida && e.situacao === 'aceita' ? '<button class="btn" data-ae="reabrir">Reabrir validação</button>' : ''}
     </div>
     <details open><summary>Histórico (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
@@ -73,18 +99,18 @@ export function abrirEvidencia(app, id) {
   const parecer = (situacao, rot, exige) => dialogoForm({ titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true }], enviar: rot,
     async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]); reabrir(); } });
   dl.el.addEventListener('change', async ev => {
-    if (ev.target.dataset.ae !== 'arquivo' || !ev.target.files[0]) return; const arq = ev.target.files[0];
-    if (arq.size > 20 * 1024 * 1024) { toast('Arquivo acima de 20 MB: use a referência ao repositório privado.', 'erro'); return; }
-    try { const caminho = await app.backend.enviarAnexo(id, arq); await s.gravar([{ col: 'evidencias', rec: { ...e, anexo: { caminho, nome: arq.name, tamanho: arq.size } }, acao: 'anexo', detalhe: arq.name }]); reabrir(); } catch (err) { toast(err.message, 'erro'); }
+    if (ev.target.dataset.ae !== 'arquivo' || !ev.target.files.length) return;
+    try { const novos = await enviarArquivos(app, id, [...ev.target.files]), todos = [...anexosDe(e), ...novos];
+      await s.gravar([{ col: 'evidencias', rec: { ...e, anexos: todos, anexo: todos[0] }, acao: 'anexo', detalhe: novos.map(a => a.nome).join(', ') }]); toast(`${novos.length} arquivo(s) anexado(s).`, 'ok'); reabrir(); } catch (err) { toast(err.message, 'erro'); }
   });
   dl.el.addEventListener('click', async ev => {
     const a = ev.target.closest('button[data-ae]')?.dataset.ae; if (!a) return;
     if (a === 'aceitar') parecer('aceita', 'Aceitar', false);
     if (a === 'devolver') parecer('devolvida', 'Devolver', true);
     if (a === 'reabrir') parecer('enviada', 'Reabrir validação', true);
-    if (a === 'abrir-anexo') { try { window.open(await app.backend.urlAnexo(e.anexo.caminho), '_blank', 'noopener'); } catch (err) { toast(err.message, 'erro'); } }
+    if (a === 'abrir-anexo') { try { window.open(await app.backend.urlAnexo(anexosDe(e)[Number(ev.target.closest('button').dataset.i) || 0].caminho), '_blank', 'noopener'); } catch (err) { toast(err.message, 'erro'); } }
     if (a === 'complementar') dialogoForm({ titulo: `${id} · complementar`, intro: e.parecer ? `<p><strong>Motivo da devolução:</strong> ${esc(e.parecer.texto)}</p>` : '', campos: [{ n: 'nota', r: 'O que foi complementado?', t: 'area', req: true }, ...campos(app)], valores: e, largo: true, enviar: 'Reenviar para validação',
-      async aoEnviar(v) { const { nota, ...resto } = v; await s.gravar([{ col: 'evidencias', rec: { ...e, ...resto, versao: resto.versao === e.versao && /^\d+$/.test(e.versao) ? String(Number(e.versao) + 1) : resto.versao, situacao: 'enviada', versoes: [...(e.versoes || []), { versao: e.versao, referencia: e.referencia, ate: hojeISO() }] }, acao: 'complementação', detalhe: nota }]); reabrir(); } });
+      async aoEnviar(v) { const { nota, arquivos = [], concluir, ...resto } = v; const novos = await enviarArquivos(app, id, arquivos), todos = [...anexosDe(e), ...novos]; await s.gravar([{ col: 'evidencias', rec: { ...e, ...resto, anexos: todos, anexo: todos[0] || null, versao: resto.versao === e.versao && /^\d+$/.test(e.versao) ? String(Number(e.versao) + 1) : resto.versao, situacao: 'enviada', versoes: [...(e.versoes || []), { versao: e.versao, referencia: e.referencia, ate: hojeISO() }] }, acao: 'complementação', detalhe: nota }]); reabrir(); } });
   });
 }
 

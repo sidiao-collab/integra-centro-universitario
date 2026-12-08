@@ -118,14 +118,19 @@ export async function mover(app, id, destino, focar = false) {
     if (v.tipo === 'devolucao' || v.tipo === 'reabertura') novo.decisoes.push({ quando, quem: p.id, tipo: v.tipo === 'devolucao' ? 'devolução' : 'reabertura', texto: extra.justificativa });
     if (v.tipo === 'aprovacao') { novo.decisoes.push({ quando, quem: p.id, tipo: 'aprovação', texto: 'Critério de aceite verificado. ' + (extra.justificativa || '') }); novo.concluidoEm = quando; }
     if (v.tipo === 'envio') novo.enviadoEm = quando;
-    await s.gravar([{ col: 'cartoes', rec: novo, acao: { aprovacao: 'aprovação', devolucao: 'devolução', reabertura: 'reabertura', envio: 'envio à validação' }[v.tipo] || 'movimentação', detalhe: `${ROTULO_FASE[c.fase]} → ${ROTULO_FASE[destino]}${extra.justificativa ? ': ' + extra.justificativa : ''}` }]);
+    const lote = [];
+    if (v.tipo === 'aprovacao' && ['validador', 'gestor', 'admin'].includes(p.papel)) { // aprovar a tarefa já aceita as evidências dela: uma decisão só
+      for (const eid of c.evidencias) { const ev = s.get('evidencias', eid); if (ev && ev.situacao === 'enviada' && ev.responsavel !== p.id) lote.push({ col: 'evidencias', rec: { ...ev, situacao: 'aceita', parecer: { texto: `Aceita na aprovação da tarefa ${c.id}. ${extra.justificativa || ''}`.trim(), por: p.id, em: hojeISO() } }, acao: 'aceitar', detalhe: `na aprovação de ${c.id}` }); }
+    }
+    await s.gravar([...lote, { col: 'cartoes', rec: novo, acao: { aprovacao: 'aprovação', devolucao: 'devolução', reabertura: 'reabertura', envio: 'envio à validação' }[v.tipo] || 'movimentação', detalhe: `${ROTULO_FASE[c.fase]} → ${ROTULO_FASE[destino]}${extra.justificativa ? ': ' + extra.justificativa : ''}` }]);
+    if (lote.length) toast(`${lote.length} evidência(s) aceita(s) junto com a aprovação.`, 'ok');
     toast(`${c.id}: ${ROTULO_FASE[c.fase]} → ${ROTULO_FASE[destino]}`, 'ok');
     if (focar) setTimeout(() => document.querySelector(`.cartao[data-id="${CSS.escape(c.id)}"]`)?.focus(), 0);
   };
   if (previa.tipo === 'devolucao' || previa.tipo === 'reabertura') {
     dialogoForm({ titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) });
   } else if (previa.tipo === 'aprovacao') {
-    dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p>Evidências vinculadas: ${c.evidencias.length}. Concluir não atribui nota a indicador algum.</p>`,
+    dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p>Evidências vinculadas: ${c.evidencias.length}. Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
       campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area' }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) });
   } else { try { await efetivar(); } catch (e) { toast(e.conflito ? 'Outra pessoa moveu este cartão. Nada foi gravado.' : e.message, 'erro'); } }
 }

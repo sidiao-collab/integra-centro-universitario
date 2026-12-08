@@ -46,6 +46,8 @@ export function formulario(campos, valores = {}, { enviar = 'Gravar', id = 'f' }
     else if (c.t === 'multi') {
       const sel = new Set(v || []);
       return `<fieldset class="f-multi"><legend>${esc(c.r)} <span class="cont">(${sel.size})</span></legend><details${sel.size && sel.size < 6 ? ' open' : ''}><summary>Selecionar</summary><div class="f-opcoes">${c.o.map(([ov, ol]) => `<label><input type="checkbox" name="${c.n}" value="${esc(ov)}"${sel.has(ov) ? ' checked' : ''}> ${esc(ol)}</label>`).join('')}</div></details>${ajuda}</fieldset>`;
+    } else if (c.t === 'file') {
+      return `<div class="f-campo f-arquivo"><label for="${idc}">${esc(c.r)}</label><input id="${idc}" name="${c.n}" type="file"${c.multiplo === false ? '' : ' multiple'}${c.aceita ? ` accept="${esc(c.aceita)}"` : ''}>${ajuda}</div>`;
     } else if (c.t === 'check') return `<label class="f-check"><input type="checkbox" id="${idc}" name="${c.n}"${v ? ' checked' : ''}> ${esc(c.r)}</label>${ajuda}`;
     else ctrl = `<input id="${idc}" name="${c.n}" type="${c.t === 'number' ? 'number' : c.t === 'date' ? 'date' : 'text'}" value="${esc(v ?? '')}" maxlength="${c.max || 300}"${c.t === 'number' ? ' min="0" step="1" inputmode="numeric"' : ''}${req}>`;
     return `<div class="f-campo"><label for="${idc}">${esc(c.r)}${c.req ? ' <span aria-hidden="true">*</span>' : ''}</label>${ctrl}${ajuda}</div>`;
@@ -63,6 +65,7 @@ export function lerForm(form, campos) {
     if (c.t === 'titulo') continue;
     let v;
     if (c.t === 'multi') v = $$(`input[name="${c.n}"]:checked`, form).map(i => i.value);
+    else if (c.t === 'file') v = [...(form.elements[c.n].files || [])];
     else if (c.t === 'check') v = form.elements[c.n].checked;
     else {
       v = form.elements[c.n].value.trim();
