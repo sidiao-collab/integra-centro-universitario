@@ -5,6 +5,7 @@ import { esc, chip, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, 
 import { podeLerEvidencia, CLASSIFICACOES, ehGestor } from '../logic/fluxo.js';
 import { autoAposEvidencia } from '../logic/recomendacoes.js';
 import { agoraISO } from '../store.js';
+import { blocoExemplos } from './comum.js';
 
 const SIT = { enviada: '… enviada — aguarda validação', aceita: '✓ aceita', devolvida: '↩ devolvida' };
 
@@ -47,7 +48,7 @@ export function novaEvidencia(app, pre = {}) {
   const podeConcluir = !!cartao && !!cartao.aprovador && !cartao.bloqueio && ['planejar', 'fazer', 'execucao'].includes(cartao.fase) && (cartao.executor === p.id || ehGestor(p));
   const cs = campos(app, { entrega: podeConcluir });
   dialogoForm({ titulo: cartao ? 'Entregar: enviar evidência' : 'Enviar evidência', campos: cs, enviar: 'Enviar',
-    intro: cartao ? `<p>Para a tarefa <strong>${esc(cartao.id)}</strong>. Entrega pedida: ${esc(cartao.produto || cartao.titulo)}</p><p class="nota">Diga o que é e anexe o arquivo (ou informe o link). O resto já vem preenchido. Use dados agregados, sem nomes de pessoas.</p>` : '<p class="nota">Diga o que é e anexe o arquivo (ou informe o link). Prefira enviar a partir da sua tarefa: os vínculos vêm preenchidos.</p>',
+    intro: cartao ? `<p>Para a tarefa <strong>${esc(cartao.id)}</strong>. Entrega pedida: ${esc(cartao.produto || cartao.titulo)}</p><p class="nota">Diga o que é e anexe o arquivo (ou informe o link). O resto já vem preenchido. Use dados agregados, sem nomes de pessoas.</p>${blocoExemplos(app, cartao, { aberto: false })}` : '<p class="nota">Diga o que é e anexe o arquivo (ou informe o link). Prefira enviar a partir da sua tarefa: os vínculos vêm preenchidos.</p>',
     valores: { classificacao: 'restrito', versao: '1', periodo: semestre(), concluir: podeConcluir, origem: app.cargo(p.id), indicadores: pre.indicadores || [], requisitos: pre.requisitos || [], cursos: pre.cursos || [] },
     async aoEnviar(v) {
       const { arquivos = [], concluir, ...dados } = v;

@@ -1,6 +1,8 @@
 // Peças comuns às telas: faixa de recomendação, botão de ação recomendada e glossário.
 import { esc, hojeISO, dialogo } from '../ui.js';
 import { recomendacaoDaTela, estadoDe } from '../logic/recomendacoes.js';
+import { exemplosDe, modeloDocumento, NAO_SERVE } from '../logic/exemplos.js';
+import { baixar } from '../ui.js';
 
 /** Troca {id_do_cargo} pelo nome do cargo. */
 export const comCargos = (app, texto) => esc(texto).replace(/\{([a-z_0-9]+)\}/g, (_, id) => esc(app.cargo(id)));
@@ -24,6 +26,19 @@ export function faixaRecomendacao(app) {
   else if (r.indicador) botao = `<button class="btn primario" data-a="indicador" data-id="${esc(r.indicador)}">${esc(r.rotulo)}</button>`;
   else if (r.acao) botao = `<button class="btn primario" data-a="${esc(r.acao)}">${esc(r.rotulo)}</button>`;
   return `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">${comCargos(app, r.texto)}</p><p class="rec-motivo">${comCargos(app, r.motivo || '')}</p></div>${botao}</aside>`;
+}
+
+/** Bloco "O que serve como evidência", com exemplos e o modelo de documento da tarefa. */
+export function blocoExemplos(app, c, { aberto = true } = {}) {
+  const ex = exemplosDe(c, app.cat);
+  return `<details class="exemplos"${aberto ? ' open' : ''}><summary>O que serve como evidência</summary>
+    <ul>${ex.itens.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="nota">Exemplos de apoio${ex.doCatalogo ? ', a partir do que o indicador pede' : ''}. Um ou dois documentos bem escolhidos bastam; vale o critério de aceite. ${esc(NAO_SERVE)}</p>
+    <p><button type="button" class="btn mini" data-a="modelo-doc" data-id="${esc(c.id)}">⬇ Baixar modelo de documento</button> <small>Abre no Word ou no Google Docs, já com os dados da tarefa.</small></p></details>`;
+}
+export function baixarModelo(app, id) {
+  const c = app.store.get('cartoes', id); if (!c) return;
+  baixar(`Relatorio-de-evidencia-${c.id}.doc`, modeloDocumento(c, { cargoExecutor: app.cargo(c.executor), cargoAprovador: app.cargo(c.aprovador), catalogo: app.cat }), 'application/msword');
 }
 
 export const GLOSSARIO = {

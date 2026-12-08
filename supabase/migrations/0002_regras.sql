@@ -22,7 +22,7 @@ declare eu text := m.perfil_id; cls text := coalesce(ev->>'classificacao', 'rest
 begin
   if m.user_id is null then return false; end if;
   if cls = 'interno' then return true; end if;
-  if m.papel in ('gestor', 'admin') then return true; end if;   -- gestor/PI e superadministrador leem todas
+  if m.papel in ('gestor', 'admin') or m.perfil_id = 'dir_acad' then return true; end if;   -- gestor/PI, superadministrador e Direção Acadêmica leem todas
   if ev->>'responsavel' = eu then return true; end if;
   if cls = 'sigiloso' then return coalesce(ev->'autorizados', '[]'::jsonb) ? eu; end if;
   if m.papel = 'validador' then return true; end if;
@@ -62,7 +62,8 @@ declare
   papel text := m.papel; eu text := m.perfil_id; k text;
   fa text := antigo->>'fase'; fn text := novo->>'fase';
   gestor boolean := m.papel in ('gestor', 'admin');
-  aprov boolean := antigo is not null and antigo->>'aprovador' = eu;
+  -- aprova a entrega: o aprovador designado, o administrador (superadministrador) e a Direção Acadêmica (aprovam todas)
+  aprov boolean := antigo is not null and (antigo->>'aprovador' = eu or m.papel = 'admin' or m.perfil_id = 'dir_acad');
   edita boolean; comenta boolean; so_comentario boolean;
 begin
   if papel = 'leitor' and p_col <> 'cartoes' then return 'Perfil de leitura não altera registros.'; end if;
@@ -99,7 +100,7 @@ begin
     if antigo is not null and fa is distinct from fn then
       if fn = 'concluido' then
         if fa <> 'validacao' then return 'Só se conclui a partir de "Em validação".'; end if;
-        if not aprov then return 'Somente o aprovador designado conclui a entrega.'; end if;
+        if not aprov then return 'Somente o aprovador designado ou a Direção Acadêmica conclui a entrega.'; end if;
         if novo->>'aprovador' is distinct from antigo->>'aprovador' then return 'O aprovador não pode ser trocado no ato da conclusão.'; end if;
         if jsonb_typeof(antigo->'bloqueio') = 'object' then return 'Cartão bloqueado: registre o desbloqueio antes de concluir.'; end if;
         if coalesce((antigo->>'critico')::boolean, false) and coalesce((regras->>'segregacaoCriticos')::boolean, true) and antigo->>'executor' = eu then

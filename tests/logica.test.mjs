@@ -439,3 +439,28 @@ test('11. cada aba da planilha é uma atividade, com responsável, aprovador dis
   const c = { ...por('PLN-05'), fase: 'execucao', evidencias: ['EV-9'], subtarefas: por('PLN-05').subtarefas.map(t => ({ ...t, ok: true })) };
   assert.equal(R.autoAposSubtarefas(c).fase, 'validacao');
 });
+
+// ============================================================ 12. Direção Acadêmica e administrador aprovam todas
+test('12. Direção Acadêmica e administrador aprovam qualquer entrega; os demais só as suas; quem executa entrega crítica não aprova a própria', async () => {
+  const F = await import('../js/logic/fluxo.js'); const b = baseInicial(), per = id => b.perfis.find(x => x.id === id), regras = { segregacaoCriticos: true };
+  const c = { ...b.cartoes.find(x => x.id === 'PLN-17'), fase: 'validacao' }; assert.equal(c.aprovador, 'dir_geral');
+  const pode = id => F.validarMovimento(c, 'concluido', per(id), regras, { aceiteVerificado: true }).ok;
+  assert.deepEqual(['dir_geral', 'dir_acad', 'admin_inst', 'coord_acad', 'dir_adm', 'cpa'].map(pode), [true, true, true, false, false, false]);
+  for (const id of ['dir_acad', 'admin_inst']) { assert.equal(F.podeGravar(per(id), 'cartoes', c, { ...c, fase: 'concluido' }, regras).ok, true); assert.equal(F.podeLerEvidencia(per(id), { id: 'E', classificacao: 'sigiloso', autorizados: [] }, []), true); }
+  assert.equal(F.podeGravar(per('dir_adm'), 'cartoes', c, { ...c, fase: 'concluido' }, regras).ok, false);
+  const crit = { ...c, critico: true, executor: 'dir_acad' }; assert.equal(F.validarMovimento(crit, 'concluido', per('dir_acad'), regras, { aceiteVerificado: true }).ok, false, 'segregação continua valendo');
+  // Hoje: tudo o que está em validação aparece para a Direção Acadêmica
+  const e = estadoCk(); e.cartoes.find(x => x.id === 'PLN-17').fase = 'validacao'; e.cartoes.find(x => x.id === 'PLN-10').fase = 'validacao';
+  const ids = perfil => R.itensHoje(perfilDe(perfil), e, '2026-12-08').filter(i => i.grupo === 'validar').map(i => i.id);
+  assert.deepEqual(ids('dir_acad').sort(), ['PLN-10', 'PLN-17']); assert.deepEqual(ids('dir_geral'), ['PLN-17']); assert.deepEqual(ids('cpa'), []);
+});
+
+// ============================================================ 13. Exemplos de evidência e modelo de documento
+test('13. toda tarefa tem exemplos do que serve como evidência e um modelo de documento com os dados dela', async () => {
+  const X = await import('../js/logic/exemplos.js'); const b = baseInicial();
+  for (const c of b.cartoes) { const ex = X.exemplosDe(c, INDICADORES_2017); assert.ok(ex.itens.length >= 3 && ex.itens.length <= 8, c.id); assert.ok(ex.itens.every(x => x && x[0] === x[0].toUpperCase() && !x.endsWith('.')), c.id); assert.equal(new Set(ex.itens).size, ex.itens.length, c.id); }
+  const ind = b.cartoes.find(c => c.id === 'IND-3.5'), ex = X.exemplosDe(ind, INDICADORES_2017); assert.equal(ex.doCatalogo, true); assert.equal(ex.itens[0], 'Regulamento da extensão');
+  assert.equal(X.exemplosDe(b.cartoes.find(c => c.id === 'PLN-10'), INDICADORES_2017).itens.some(x => /planilha geral/.test(x)), true);
+  const doc = X.modeloDocumento({ ...ind, titulo: 'Teste <b>&' }, { cargoExecutor: 'NUPEEX', cargoAprovador: 'Coordenação Acadêmica', catalogo: INDICADORES_2017 });
+  assert.match(doc, /Relatório de evidência[\s\S]*IND-3\.5 · Teste &lt;b&gt;&amp;[\s\S]*Critério de aceite[\s\S]*NUPEEX[\s\S]*1\. O que este documento comprova[\s\S]*5\. Melhorias[\s\S]*Regulamento da extensão[\s\S]*Não envie listas com nome e CPF/);
+});

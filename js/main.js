@@ -7,7 +7,7 @@ import { baseInicial, CARTOES } from '../data/seed.js';
 import { PAPEIS, podeVerNomes } from './logic/fluxo.js';
 import { $, $$, esc, toast, fmtData, qs, hojeISO, dialogo } from './ui.js';
 import { itensHoje, urgentes, estadoDe, buscar } from './logic/recomendacoes.js';
-import { faixaRecomendacao, abrirGlossario } from './views/comum.js';
+import { faixaRecomendacao, abrirGlossario, baixarModelo } from './views/comum.js';
 import * as hoje from './views/hoje.js';
 import * as ajuda from './views/ajuda.js';
 import * as checklist from './views/checklist.js';
@@ -140,6 +140,7 @@ const GLOBAIS = {
   cartao: (app, el) => app.abrirCartao(el.dataset.id),
   evidencia: (app, el) => app.abrirEvidencia(el.dataset.id),
   indicador: (app, el) => app.abrirIndicador(el.dataset.id),
+  'modelo-doc': (app, el) => baixarModelo(app, el.dataset.id),
   'nova-ev-cartao': (app, el) => { const c = app.store.get('cartoes', el.dataset.id); evidencias.novaEvidencia(app, { cartao: c.id, indicadores: c.indicadores, requisitos: c.requisitos, cursos: c.cursos }); },
   'mover-para': (app, el) => kanban.mover(app, el.dataset.id, el.dataset.d),
   glossario: (app, el) => abrirGlossario(el.dataset.id),

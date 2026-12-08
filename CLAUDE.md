@@ -1,0 +1,52 @@
+# Faculdade Integra · Preparação para Centro Universitário
+
+Sistema web estático (HTML/CSS/ES modules, sem build) publicado no GitHub Pages, com modo de equipe no Supabase.
+Público: Coordenação Acadêmica, Direção, PI, coordenações de curso e setores. Idioma: **pt-BR sempre**. Uso principal: **celular**.
+
+- Site: https://sidiao-collab.github.io/integra-centro-universitario/ (branch `main`, raiz)
+- Supabase: projeto `integra-centro-universitario` (ref `wtogysiswstcvvnfkqzx`, organização DEV_SID, região São Paulo). `js/config.js` traz só URL e chave publicável.
+
+## Comandos
+
+```bash
+npm install                    # pglite, playwright, esbuild (só para testes e arquivo único)
+npm run teste                  # lógica (node --test)
+npm run teste:sql              # regras do banco em PGlite (auth e pgcrypto são dublês)
+npm run teste:interface        # Playwright + Chrome; roda sempre no modo local (config.example.js)
+npm run arquivo-unico          # gera integra-arquivo-unico.html (demonstração sem servidor)
+```
+
+Rode as três suítes antes de publicar. Publicar = commit + push em `main` (o Pages atualiza sozinho).
+
+## Mapa
+
+- `index.html`, `css/` (`marca.css` = identidade Integra, azul `#011753`), `assets/`
+- `data/seed.js` (base inicial: perfis/cargos, requisitos, cursos, tarefas), `data/iaie-2017.js` (50 indicadores)
+- `js/logic/` regras puras: `fluxo.js` (permissões e etapas), `recomendacoes.js` (tela Hoje e automações), `checklist.js`, `elegibilidade.js`, `simulacao.js`, `exemplos.js`
+- `js/views/` telas; `js/main.js` roteamento, login, cadastro; `js/backend-supabase.js` e `js/backend-local.js`
+- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória
+- `tests/`, `docs/TESTES.md` (o que foi e o que NÃO foi exercitado), `docs/PENDENCIAS.md`, `docs/Manual-do-Usuario.pdf`
+
+## Regras que não podem ser quebradas
+
+1. **Toda regra de permissão existe duas vezes**: em `js/logic/fluxo.js` e em `supabase/migrations/0002_regras.sql`. Mudou uma, mude a outra e os dois testes.
+2. **Mudança em `.sql` não chega ao banco sozinha**: precisa ser executada no SQL Editor do Supabase (as migrações são idempotentes). Avise o usuário sempre que isso for necessário.
+3. CSP em `index.html`: sem `style=""` inline, sem scripts externos além de `esm.sh`.
+4. Nunca fabricar dados, datas, notas ou citações. Datas de protocolo e visita ficam vazias até confirmação do PI. Não estimar chance de deferimento.
+5. Dados pessoais: nomes com CPF, prontuários, processos do NPJ, dados individuais de estudantes e folha **não entram** no sistema nem no repositório (que é público). Nada de PDI integral nem documentos de comissão no repositório.
+6. Segredos (chave `service_role`/`sb_secret_`, senhas, chaves de IA) nunca vão para o repositório nem para o navegador.
+7. Tarefa concluída não dá nota a indicador. Quem executa entrega crítica não aprova a própria.
+8. Acessibilidade: cor nunca é o único sinal; foco visível; testar em 390 px de largura.
+9. Simplicidade é requisito: a equipe achou o sistema complexo. Antes de acrescentar tela ou campo, tente tirar um.
+
+## Papéis
+
+admin (superadministrador: tudo, inclusive todas as evidências) · gestor (Coord. Acadêmica/PI) · validador · executor · leitor.
+Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
+
+## Estado em 08/12/2026
+
+- Acesso por e-mail e senha; cadastro por convite (código) ou aprovação do administrador. Sem envio de e-mail.
+- Entrega em um passo: título + anexo (ou link) → tarefa vai para aprovação; aprovar aceita as evidências junto.
+- **Não exercitado no Supabase real**: upload de anexos (Storage), painel de convites/aprovações, senha provisória.
+- Ideias em aberto: assistente de IA (exige Edge Function com a chave guardada no servidor e decisão sobre LGPD), lembretes por e-mail/WhatsApp, cartão de tarefa mais enxuto, aprovar direto da tela Hoje.

@@ -1,11 +1,11 @@
 // Kanban colaborativo: A planejar → A fazer → Em execução → Em validação → Concluído.
 // Movimentação por arrastar, por teclado (Shift+← / Shift+→) ou pelo menu "Mover" (celular).
 import { esc, chip, chipEv, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, $ } from '../ui.js';
-import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor } from '../logic/fluxo.js';
+import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor, podeAprovar } from '../logic/fluxo.js';
 import { agoraISO } from '../store.js';
 import { novaEvidencia } from './evidencias.js';
 import { autoAposSubtarefas, faltaParaValidacao, acaoDoExecutor } from '../logic/recomendacoes.js';
-import { botaoAcao, termo } from './comum.js';
+import { botaoAcao, termo, blocoExemplos } from './comum.js';
 
 const RISCO = { alto: '▲ risco alto', medio: '■ risco médio', baixo: '▼ risco baixo' };
 const LIMITE_COLUNA = 12; // as mais prioritárias primeiro; o restante sob demanda
@@ -182,9 +182,10 @@ export function abrirCartao(app, id) {
   const corpo = `
     <p class="meta">${chip(ROTULO_FASE[c.fase], 'fase-' + c.fase)} ${chip(TIPOS[c.tipo] || c.tipo)} ${chip(RISCO[c.risco], 'risco-' + c.risco)} ${chip('prioridade ' + c.prioridade)} ${c.critico ? chip('crítico', 'forte') : ''} ${c.arquivado ? chip('arquivado', 'alerta') : ''} ${c.decisaoDirecao ? chip('decisão da Direção', '') : ''}</p>
     ${c.executor === p.id && c.fase !== 'concluido' && c.fase !== 'validacao' ? `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">${esc(acaoDoExecutor(c).rotulo)}</p><p class="rec-motivo">${faltaParaValidacao(c).length ? 'Para ir à aprovação falta: ' + esc(faltaParaValidacao(c).join('; ')) + '. Na última subtarefa o envio é automático.' : c.fase === 'execucao' ? 'Tudo pronto para enviar a quem aprova.' : 'Enviar a primeira evidência inicia a tarefa automaticamente.'}</p></div>${acaoDoExecutor(c).tipo === 'cartao' ? '' : `<button class="btn primario" data-ak="${acaoDoExecutor(c).tipo === 'nova-ev' ? 'nova-ev' : 'mover'}" data-d="validacao">${esc(acaoDoExecutor(c).rotulo)}</button>`}</aside>` : ''}
-    ${c.fase === 'validacao' && c.aprovador === p.id ? `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">Conferir o critério de aceite e decidir</p><p class="rec-motivo">${esc(c.aceite || 'Sem critério definido.')} ${termo('aceite')}</p></div></aside>` : ''}
+    ${c.fase === 'validacao' && podeAprovar(p, c) ? `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">Conferir o critério de aceite e decidir</p><p class="rec-motivo">${esc(c.aceite || 'Sem critério definido.')} ${termo('aceite')}</p></div></aside>` : ''}
     ${c.bloqueio ? `<div class="bloqueio" role="note"><strong>⛔ Bloqueado</strong> — ${esc(c.bloqueio.motivo)}<br>Dependência: ${esc(c.bloqueio.dependencia || '—')} · Desbloqueio: ${app.pessoa(c.bloqueio.responsavel)} · Revisão: ${fmtData(c.bloqueio.revisao)}</div>` : ''}
     ${c.descricao ? `<p>${esc(c.descricao)}</p>` : ''}
+    <div class="entrega"><p><strong>O que entregar:</strong> ${esc(c.produto || c.titulo)}</p><p><strong>Como será conferido:</strong> ${esc(c.aceite || 'critério de aceite não definido')}</p>${blocoExemplos(app, c, { aberto: !['validacao', 'concluido'].includes(c.fase) })}</div>
     <dl class="ficha">
       <dt>Quem faz</dt><dd>${app.pessoa(c.executor)}</dd><dt>Quem aprova</dt><dd>${app.pessoa(c.aprovador)}</dd>
       <dt>Consultados</dt><dd>${c.consultados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd><dt>Informados</dt><dd>${c.informados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd>

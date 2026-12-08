@@ -5,8 +5,8 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 
 | Suíte | Arquivo | Resultado |
 |---|---|---|
-| Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 27 de 27 |
-| Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 8 de 8 |
+| Lógica, fluxo, recomendações e automações | `tests/logica.test.mjs` | 29 de 29 |
+| Migrações, RLS e gravação atômica | `tests/sql.test.mjs` | 9 de 9 |
 | Interface no navegador | `tests/interface.e2e.mjs` | 19 de 19 |
 | Verificador de acessibilidade axe-core, 12 telas e 2 diálogos, em celular e computador | execução avulsa | 0 violações |
 

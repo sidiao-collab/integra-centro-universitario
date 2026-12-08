@@ -16,7 +16,7 @@ export const ehGestor = p => !!p && (p.papel === 'gestor' || p.papel === 'admin'
 export function podeEditarCartao(perfil, cartao) {
   if (!perfil || perfil.papel === 'leitor') return false;
   if (ehGestor(perfil)) return true;
-  if (cartao.aprovador === perfil.id) return true;
+  if (cartao.aprovador === perfil.id || perfil.id === 'dir_acad') return true;
   if (perfil.papel === 'executor' || perfil.papel === 'validador') return cartao.executor === perfil.id || (perfil.papel === 'executor' && noEscopo(perfil, cartao) && (perfil.cursos || []).length > 0 && !(perfil.cursos || []).includes('*'));
   return false;
 }
@@ -30,19 +30,24 @@ export function podeComentar(perfil, cartao) {
  * Valida uma movimentação. Retorna { ok, erro?, tipo } — tipo: avanço, envio, aprovação, devolução, reabertura, recuo.
  * extra: { justificativa, aceiteVerificado }
  */
+/** Aprova qualquer entrega: o administrador (superadministrador) e a Direção Acadêmica. Regra espelhada em 0002_regras.sql. */
+export const aprovaTudo = perfil => !!perfil && (perfil.papel === 'admin' || perfil.id === 'dir_acad');
+/** Pode aprovar esta entrega: o aprovador designado ou quem aprova tudo. */
+export const podeAprovar = (perfil, cartao) => !!perfil && !!cartao && (cartao.aprovador === perfil.id || aprovaTudo(perfil));
+
 export function validarMovimento(cartao, destino, perfil, regras = {}, extra = {}) {
   const de = cartao.fase, i = ORDEM.indexOf(de), j = ORDEM.indexOf(destino);
   if (j < 0) return { ok: false, erro: 'Etapa inexistente.' };
   if (cartao.arquivado) return { ok: false, erro: 'Cartão arquivado: reabra antes de mover.' };
   if (de === destino) return { ok: false, erro: 'O cartão já está nesta etapa.' };
   if (!perfil || perfil.papel === 'leitor') return { ok: false, erro: 'Perfil de leitura não movimenta cartões.' };
-  const aprovador = cartao.aprovador === perfil.id;
+  const aprovador = podeAprovar(perfil, cartao);
   const operador = ehGestor(perfil) || cartao.executor === perfil.id || podeEditarCartao(perfil, cartao);
   const just = (extra.justificativa || '').trim();
 
   if (destino === 'concluido') {
     if (de !== 'validacao') return { ok: false, erro: 'Só se conclui a partir de "Em validação".' };
-    if (!aprovador) return { ok: false, erro: 'Somente o aprovador designado conclui a entrega.' };
+    if (!aprovador) return { ok: false, erro: 'Somente o aprovador designado ou a Direção Acadêmica conclui a entrega.' };
     if (cartao.bloqueio) return { ok: false, erro: 'Cartão bloqueado: registre o desbloqueio antes de concluir.' };
     if (cartao.critico && regras.segregacaoCriticos !== false && cartao.executor === perfil.id) return { ok: false, erro: 'Entrega crítica: executor e validador devem ser pessoas distintas.' };
     if (!extra.aceiteVerificado) return { ok: false, erro: 'Confirme a verificação do critério de aceite.' };
@@ -106,10 +111,10 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
     // Regras de etapa: valem para todos os papéis (mesma lógica do servidor).
     if (!antigo && novo.fase === 'concluido') return nao('Um cartão não nasce concluído.');
     if (antigo && antigo.fase !== novo.fase) {
-      const aprov = antigo.aprovador === perfil.id;
+      const aprov = antigo.aprovador === perfil.id || aprovaTudo(perfil);
       if (novo.fase === 'concluido') {
         if (antigo.fase !== 'validacao') return nao('Só se conclui a partir de "Em validação".');
-        if (!aprov) return nao('Somente o aprovador designado conclui a entrega.');
+        if (!aprov) return nao('Somente o aprovador designado ou a Direção Acadêmica conclui a entrega.');
         if (novo.aprovador !== antigo.aprovador) return nao('O aprovador não pode ser trocado no ato da conclusão.');
         if (antigo.bloqueio) return nao('Cartão bloqueado: registre o desbloqueio antes de concluir.');
         if (antigo.critico && regras.segregacaoCriticos !== false && antigo.executor === perfil.id) return nao('Entrega crítica: executor e validador devem ser pessoas distintas.');
@@ -121,7 +126,7 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
       return IGUAL({ ...antigo, comentarios: 0, v: 0 }, { ...novo, comentarios: 0, v: 0 }) ? { ok: true } : nao('Consultados e informados apenas comentam.');
     }
     if (!antigo) return nao('Criação de cartões cabe ao gestor acadêmico/PI.');
-    if (antigo.aprovador === perfil.id) return { ok: true };
+    if (antigo.aprovador === perfil.id || aprovaTudo(perfil)) return { ok: true };
     if (podeEditarCartao(perfil, antigo)) {
       for (const k of PROTEGIDOS_EXECUTOR) if (!IGUAL(antigo[k], novo[k])) return nao(`O executor não altera o campo "${k}".`);
       if (novo.fase === 'concluido' && antigo.fase !== 'concluido') return nao('Somente o aprovador conclui.');
@@ -140,7 +145,7 @@ export function podeGravar(perfil, col, antigo, novo, regras = {}) {
 export function podeLerEvidencia(perfil, ev, cartoes = []) {
   if (!perfil) return false;
   if (ev.classificacao === 'interno') return true;
-  if (perfil.papel === 'gestor' || perfil.papel === 'admin') return true; // gestor/PI e superadministrador leem todas
+  if (perfil.papel === 'gestor' || aprovaTudo(perfil)) return true; // gestor/PI, superadministrador e Direção Acadêmica leem todas
   if (ev.responsavel === perfil.id) return true;
   if (ev.classificacao === 'sigiloso') return (ev.autorizados || []).includes(perfil.id);
   // restrito: validadores e quem executa/aprova cartão vinculado

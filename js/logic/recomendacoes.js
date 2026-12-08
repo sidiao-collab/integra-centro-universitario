@@ -4,6 +4,7 @@
 import { contarOito, resumoElegibilidade } from './elegibilidade.js';
 import { simular, nsaValido } from './simulacao.js';
 import { montarChecklist } from './checklist.js';
+import { podeAprovar } from './fluxo.js';
 
 const dif = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 864e5);
 const PRI = { alta: 0, media: 1, baixa: 2 };
@@ -85,7 +86,7 @@ export function itensHoje(perfil, e, hoje) {
   for (const x of e.evidencias.filter(x => x.responsavel === eu && x.situacao === 'devolvida'))
     add('devolvido', x.id, { id: x.id, titulo: x.titulo, motivo: 'Evidência devolvida: ' + (x.parecer?.texto || 'sem justificativa registrada'), acao: { rotulo: 'Complementar evidência', tipo: 'evidencia', alvo: x.id } });
 
-  for (const c of ativos.filter(c => c.fase === 'validacao' && c.aprovador === eu).sort(ordCartao))
+  for (const c of ativos.filter(c => c.fase === 'validacao' && podeAprovar(perfil, c)).sort((a, b) => (b.aprovador === eu) - (a.aprovador === eu) || ordCartao(a, b)))
     add('validar', c.id, { id: c.id, titulo: c.titulo, motivo: `Enviado por {${c.executor}}. Confira o critério de aceite e as evidências.`, acao: { rotulo: 'Validar', tipo: 'cartao', alvo: c.id } });
   const validaEv = perfil.papel === 'validador' || perfil.papel === 'gestor';
   for (const x of e.evidencias.filter(x => x.situacao === 'enviada' && x.responsavel !== eu)) {

@@ -187,3 +187,13 @@ test('SQL 8. cadastro por convite ou por aprovação: sem um dos dois, a conta n
   await rpc(N3, `select public.solicitar_acesso($1,'Pessoa Três','Setor X')`, [P]); await rpc(U.admin, `select public.recusar_solicitacao($1,$2)`, [P, N3]);
   assert.equal((await rpc(U.admin, `select * from public.listar_solicitacoes($1)`, [P])).length, 0); assert.equal(await n(N3), 0);
 });
+
+test('SQL 9. Direção Acadêmica e administrador concluem entrega de outro aprovador; os demais não', async () => {
+  const DA = '00000000-0000-4000-8000-0000000000d1'; await db.exec(`insert into auth.users (id, email) values ('${DA}','diracad@teste.invalid'); insert into public.membros (projeto, user_id, perfil_id, papel, cursos) values ('${P}','${DA}','dir_acad','validador','{*}')`);
+  for (const [id, quem] of [['PLN-17', DA], ['PLN-16', U.admin]]) {
+    let c = await ler(U.acad, 'cartoes', id); assert.notEqual(c.dados.aprovador, 'dir_acad');
+    await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'validacao' }, c.versao, 'envio à validação')]); c = await ler(U.acad, 'cartoes', id);
+    await assert.rejects(lote(U.acad, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]), /aprovador designado ou a Direção Acadêmica/);
+    await lote(quem, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]); assert.equal((await ler(U.acad, 'cartoes', id)).dados.fase, 'concluido');
+  }
+});
