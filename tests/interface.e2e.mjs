@@ -566,7 +566,7 @@ await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e c
   await pg.locator('.abas button[data-a="mais"]').click(); const dl = pg.locator('dialog[open]');
   assert.deepEqual((await dl.locator('.menu-mais strong').allInnerTexts()), ['Checklist', 'Elegibilidade', 'Eixos e indicadores', 'Cursos', 'Agenda e visita', 'Relatórios', 'Fontes e administração', 'Ajuda']);
   await dl.getByRole('link', { name: /Elegibilidade/ }).click(); await pg.waitForFunction(() => location.hash.startsWith('#/elegibilidade'));
-  assert.match(await pg.locator('.abas button[data-a="mais"]').getAttribute('class'), /ativa/, 'Mais fica marcado dentro de uma tela de apoio');
+  await pg.waitForSelector('.abas button[data-a="mais"].ativa', { timeout: 5000 }); // Mais fica marcado dentro de uma tela de apoio
   await pg.setViewportSize({ width: 390, height: 800 }); assert.deepEqual(await rotulos('.barra-inferior .bi'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
   await pg.screenshot({ path: join(SAIDA, 'celular-menu-gestao.png') }); await cx.close();
 });
