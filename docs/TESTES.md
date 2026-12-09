@@ -158,7 +158,9 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 | Caixa em Conta só aparece com a função ligada; liga e desliga a preferência da própria pessoa | interface (serviço simulado) | aprovado |
 | Projeto real: permissões das funções conferidas (`anon` e `authenticated` sem execução das de serviço); caminho agendador → função → dados reais em simulação: 200, 2 cargos com pendência, nada enviado | consultas e `net.http_post` | conferido |
 
-**Não exercitado:** o envio real pelo Brevo (sem chave), a entrega na caixa de entrada (SPF, DKIM, DMARC, spam), a aparência do e-mail nos clientes de e-mail e o disparo automático das 8h (agendado; o primeiro disparo só valerá depois de a chave existir). O lembrete do PI listaria 28 itens: vale conferir se o volume é útil antes de ligar.
+**Avisos por movimentação (0007):** SQL 13/13 (o gatilho enfileira o evento certo, para as pessoas certas, nunca para quem agiu; criar cartão e mudar prazo não avisam; título de evidência não vai para a fila; o texto é apagado após o envio; três falhas desistem; fila fechada para `anon` e `authenticated`), lógica 50/50 (e-mail com "o que aconteceu / o que fazer agora", agrupamento acima de 5, fim de semana, simulação, falha do provedor, trava `LEMBRETES_ATIVOS`). No projeto real: permissões conferidas, gatilho criado, agendamento a cada 5 minutos, trava respondendo 503 e simulação 200 com fila vazia. **Não exercitado:** um evento real passando por gatilho → fila → e-mail na caixa de uma pessoa.
+
+**Não exercitado:** o envio real pelo Brevo à equipe (só o teste de exemplo foi aceito, 09/12/2026), a entrega na caixa de entrada (SPF, DKIM, DMARC, spam), a aparência do e-mail nos clientes de e-mail e o disparo automático das 8h (agendado; o primeiro disparo só valerá depois de a chave existir). O lembrete do PI listaria 28 itens: vale conferir se o volume é útil antes de ligar.
 
 ## Não executados
 

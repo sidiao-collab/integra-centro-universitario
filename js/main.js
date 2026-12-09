@@ -122,7 +122,7 @@ function abrirConta() {
   const p = app.perfil(), gestao = ['gestor', 'admin'].includes(p.papel), lembretes = app.backend.modo === 'equipe' && app.backend.cfg?.lembretes === true;
   dialogo({ titulo: 'Conta', corpo: `<p>Você está como <strong>${esc(p.cargo)}</strong> (${esc(PAPEIS[p.papel])}).</p><div class="conta-info">${infoConta()}</div>
     ${gestao ? '<p class="nota">Seu perfil sempre vê a visão completa.</p>' : `<label class="f-check"><input type="checkbox" data-ac="visao-completa"${app.completa() ? ' checked' : ''}> Mostrar a visão completa (todas as telas)</label><p class="nota">A visão simples mostra só o que você precisa fazer. A completa é a mesma da Coordenação Acadêmica, em modo de consulta.</p>`}
-    ${lembretes ? '<label class="f-check"><input type="checkbox" data-ac="lembretes" disabled> Receber lembretes por e-mail</label><p class="nota">Um e-mail por dia útil, às 8h, só se houver algo que peça a sua atenção. O e-mail traz só o código e o título das suas tarefas.</p>' : ''}
+    ${lembretes ? '<label class="f-check"><input type="checkbox" data-ac="lembretes" disabled> Receber lembretes e avisos por e-mail</label><p class="nota">Lembrete às 8h nos dias úteis, só se houver algo que peça a sua atenção, e um aviso a cada movimentação que envolva você (envio, aprovação, devolução, bloqueio, comentário). Os avisos trazem o que foi feito e o que fazer agora.</p>' : ''}
     <p><a href="#/ajuda" data-fechar>Ajuda e glossário</a></p>` });
   if (lembretes) app.backend.admin('lembretes_minha_pref').then(v => { const c = document.querySelector('dialog[open] [data-ac="lembretes"]'); if (c) { c.checked = v !== false; c.disabled = false; } }).catch(() => {});
 }

@@ -25,6 +25,7 @@ await db.exec(sql('0002_regras.sql'));
 await db.exec(sql('0004_cadastro_convites.sql')); await db.exec(sql('0004_cadastro_convites.sql')); // idempotente
 await db.exec(sql('0005_assistente_ia.sql')); await db.exec(sql('0005_assistente_ia.sql')); // idempotente
 await db.exec(sql('0006_lembretes.sql')); await db.exec(sql('0006_lembretes.sql')); // idempotente
+await db.exec(sql('0007_avisos.sql')); await db.exec(sql('0007_avisos.sql')); // idempotente
 await db.exec(`
   insert into auth.users (id, email) values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
@@ -250,4 +251,51 @@ test('SQL 12. lembretes: cada pessoa liga e desliga o seu; só o papel de servi�
   await db.query(`select public.lembretes_concluir($1, 2, false, $2)`, [id, 'ErroBrevo 401 ' + 'x'.repeat(500)]);
   const l = (await db.query(`select itens, ok, length(erro) as n from public.lembretes_log where id=$1`, [id])).rows[0]; assert.deepEqual({ ...l }, { itens: 2, ok: false, n: 200 });
   assert.ok(!(await db.query(`select column_name from information_schema.columns where table_name='lembretes_log'`)).rows.some(r => /texto|html|assunto|corpo|email/i.test(r.column_name)), 'o registro não guarda o conteúdo nem o e-mail');
+});
+
+test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas certas, nunca para quem agiu; texto some após o envio; fila fechada', async () => {
+  const CARD = { id: 'AV-1', titulo: 'Cartão de aviso', fase: 'execucao', executor: 'coord_odo', aprovador: 'coord_acad', informados: ['pi'], consultados: [], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, cursos: ['odo'] };
+  await db.exec('delete from public.avisos_fila');
+  await lote(U.admin, [op('cartoes', CARD, 0, 'criação')]);
+  assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0, 'criar cartão não avisa ninguém (cargas em massa não inundam)');
+  const fila = async () => (await db.query('select tipo, ator, destinos, dados from public.avisos_fila order by id')).rows;
+  const dest = e => e.destinos.map(d => `${d.perfil}:${d.papel}`).sort();
+
+  await mover(U.odo, 'AV-1', 'validacao');
+  let f = await fila(); assert.deepEqual(f.map(e => e.tipo), ['envio']); assert.deepEqual(dest(f[0]), ['coord_acad:aprovador']); assert.equal(f[0].ator, 'coord_odo'); assert.equal(f[0].dados.titulo, 'Cartão de aviso');
+
+  let c = await ler(U.acad, 'cartoes', 'AV-1');
+  await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'execucao', decisoes: [{ tipo: 'devolução', texto: 'Falta o anexo', quem: 'coord_acad', quando: '2026-12-09T10:00:00Z' }] }, c.versao, 'devolução')]);
+  f = await fila(); assert.equal(f.at(-1).tipo, 'devolucao'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:executor']); assert.equal(f.at(-1).dados.texto, 'Falta o anexo');
+
+  c = await ler(U.odo, 'cartoes', 'AV-1');
+  await lote(U.odo, [op('cartoes', { ...c.dados, comentarios: [{ texto: 'Anexei o relatório', quem: 'coord_odo', quando: '2026-12-09T11:00:00Z' }] }, c.versao, 'comentário')]);
+  f = await fila(); assert.equal(f.at(-1).tipo, 'comentario'); assert.deepEqual(dest(f.at(-1)), ['coord_acad:aprovador', 'pi:informado']); assert.equal(f.at(-1).dados.texto, 'Anexei o relatório');
+
+  c = await ler(U.odo, 'cartoes', 'AV-1');
+  await lote(U.odo, [op('cartoes', { ...c.dados, bloqueio: { motivo: 'Aguardando a Secretaria' } }, c.versao, 'bloqueio')]);
+  f = await fila(); assert.equal(f.at(-1).tipo, 'bloqueio'); assert.deepEqual(dest(f.at(-1)), ['coord_acad:aprovador']);
+
+  const antes = f.length; c = await ler(U.acad, 'cartoes', 'AV-1');
+  await lote(U.acad, [op('cartoes', { ...c.dados, prazoInterno: '2026-12-30' }, c.versao, 'prazo')]);
+  assert.equal((await fila()).length, antes, 'mudança que não é movimentação não avisa');
+
+  // evidência: o envio é resolvido na hora de enviar (validadores ativos, ou ninguém se há cartão já em validação)
+  await lote(U.odo, [op('evidencias', { id: 'EV-AV1', titulo: 'Segredo do título', classificacao: 'restrito', responsavel: 'coord_odo', situacao: 'enviada', indicadores: [], cursos: ['odo'] }, 0, 'envio de evidência')]);
+  await db.exec(`update public.avisos_fila set criado_em = now() - interval '5 minutes'`);
+  const pend = (await db.query('select * from public.avisos_pendentes(100)')).rows;
+  const env = pend.find(e => e.tipo === 'evidencia_enviada'); assert.deepEqual(env.destinos.map(d => d.perfil), ['dir_acad']); assert.ok(!JSON.stringify(env).includes('Segredo do título'), 'o título da evidência não vai para a fila');
+  const ev = await ler(U.acad, 'evidencias', 'EV-AV1');
+  await lote(U.acad, [op('evidencias', { ...ev.dados, situacao: 'devolvida', parecer: { texto: 'Faltou a assinatura', por: 'coord_acad', em: '2026-12-09' } }, ev.versao, 'devolver')]);
+  f = await fila(); assert.equal(f.at(-1).tipo, 'evidencia_devolvida'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:responsavel']); assert.equal(f.at(-1).dados.texto, 'Faltou a assinatura');
+
+  // envio: o texto digitado é apagado; falha repetida desiste na terceira tentativa
+  const id = pend.find(e => e.tipo === 'comentario').id;
+  await db.query('select public.avisos_concluir($1, true, null)', [id]);
+  const r = (await db.query('select enviado_em, ok, dados from public.avisos_fila where id = $1', [id])).rows[0]; assert.ok(r.enviado_em); assert.equal(r.ok, true); assert.equal(r.dados.texto, undefined); assert.equal(r.dados.titulo, 'Cartão de aviso');
+  for (let i = 0; i < 3; i++) await db.query(`select public.avisos_concluir($1, false, 'ErroBrevo 500')`, [pend.find(e => e.tipo === 'bloqueio').id]);
+  assert.ok(!(await db.query('select * from public.avisos_pendentes(100)')).rows.some(e => e.tipo === 'bloqueio'), 'três falhas e a fila desiste');
+
+  for (const q of ['select * from public.avisos_fila', 'select * from public.avisos_pendentes(10)', 'select public.avisos_concluir(1, true, null)']) await assert.rejects(como(U.odo, () => db.query(q)), /permission denied/);
+  assert.equal((await db.query(`select has_function_privilege('service_role', 'public.avisos_pendentes(integer)', 'execute') as p`)).rows[0].p, true);
 });

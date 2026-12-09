@@ -1,6 +1,6 @@
 # Lembretes e resumo semanal por e-mail (Brevo)
 
-**Situação em 09/12/2026: implantado, aguardando a conta do Brevo.** A migração `0006`, a função `lembretes` e o agendamento
+**Situação em 09/12/2026: implantado e com a chave do Brevo gravada, mas TRAVADO: nada vai à equipe até o responsável gravar `LEMBRETES_ATIVOS=sim`.** A migração `0006`, a função `lembretes` e o agendamento
 (dias úteis e segunda-feira, 8h de Brasília) estão no Supabase, mas **nenhum e-mail sai**: falta a chave do Brevo e um
 remetente verificado (a função responde 503 "Lembretes ainda não ativados"), e o site está com `lembretes: false` em
 `js/config.js`. O provedor escolhido pela instituição é o **Brevo**. A decisão de LGPD da seção 4 continua pendente do Jurídico/DPO.
@@ -11,7 +11,35 @@ remetente verificado (a função responde 503 "Lembretes ainda não ativados"), 
 3. Gravar em Supabase › Edge Functions › Secrets: `BREVO_API_KEY`, `LEMBRETES_REMETENTE` (o e-mail verificado) e, se quiser, `LEMBRETES_REMETENTE_NOME`. O `CRON_SEGREDO` já foi gravado.
 4. Se o Brevo recusar o envio por "IP não autorizado", desligar a restrição de IPs em Brevo › Segurança (as funções do Supabase não têm IP fixo).
 5. Testar: a simulação (`"simular": true`) mostra quem receberia, sem enviar. O primeiro envio real vai a quem tem pendência (hoje, 2 cargos).
-6. Trocar `lembretes: false` por `true` em `js/config.js` e publicar: aparece a caixa **Conta › Receber lembretes por e-mail**.
+6. **Liberar:** gravar o segredo `LEMBRETES_ATIVOS` com o valor `sim` (Edge Functions › Secrets). Sem ele o lembrete do dia, o resumo da semana e os avisos respondem 503 e nada sai; o envio de teste e a simulação continuam funcionando.
+7. Trocar `lembretes: false` por `true` em `js/config.js` e publicar: aparece a caixa **Conta › Receber lembretes e avisos por e-mail**.
+
+## Avisos a cada movimentação (migração 0007)
+
+Pedido da instituição: toda movimentação e resposta gera e-mail para quem precisa agir ou saber, nos dois sentidos do fluxo.
+Um gatilho em `registros` enfileira o evento (`avisos_fila`) na mesma transação da gravação; a função, chamada a cada 5 minutos
+(`lembretes-avisos`), envia **um e-mail por evento e por pessoa**, com *o que aconteceu* e *o que fazer agora*, conforme o papel dela.
+
+| Evento | Quem recebe | Próximo passo dito no e-mail |
+|---|---|---|
+| Tarefa enviada à validação | aprovador designado | aprovar ou devolver, com justificativa |
+| Aprovada | executor e informados | nada a fazer / ciência |
+| Devolvida (com justificativa) | executor | corrigir e reenviar |
+| Reaberta | executor e aprovador | retomar a execução / aguardar |
+| Mudou de etapa | executor e aprovador | seguir na nova etapa / ciência |
+| Bloqueio ou desbloqueio (com motivo) | executor e aprovador | resolver a dependência / retomar |
+| Comentário | executor, aprovador, consultados e informados | ler e responder no cartão |
+| Nova atribuição de executor | o novo executor | abrir a tarefa e começar |
+| Evidência avulsa enviada | validadores (se o cartão ainda não está em validação) | aceitar ou devolver |
+| Evidência aceita, devolvida ou reaberta | quem enviou a evidência | nada / complementar e reenviar |
+
+Regras: quem agiu nunca recebe o próprio aviso; criar cartões (cargas em massa) não avisa; mudança que não é movimentação (prazo, título) não avisa;
+mais de 5 avisos para a mesma pessoa numa rodada viram **um e-mail só**, sem o texto digitado; falha do provedor tenta de novo até 3 vezes; aviso com mais de 24 horas não é enviado;
+o mesmo limite de 250 envios por rodada e a mesma opção de desligar em Conta valem.
+
+**Decisão da instituição (09/12/2026): o texto digitado (comentário, justificativa, parecer, motivo de bloqueio) PODE ir no e-mail.** Ele fica na fila só até o envio e é apagado em seguida;
+o registro guarda quem, quando, tipo e resultado. Evidência é identificada só pelo código (o título pode ser de documento restrito), mas o parecer vai a quem a enviou.
+Isso torna a decisão de LGPD sobre o Brevo mais importante: textos livres podem conter dados pessoais.
 
 **Código:** `supabase/functions/lembretes/` (`pedido.js` monta os e-mails, `nucleo.js` tem a lógica testável, `index.ts` liga ao Deno, ao Brevo e ao Supabase, `regras/` é cópia da regra do "urgente" da tela Hoje: rode `npm run regras:lembretes` ao mudar `js/logic`),
 `supabase/migrations/0006_lembretes.sql` e `supabase/lembretes_agendar.sql` (agendamento; o segredo vai para o Vault, **não** para o arquivo).

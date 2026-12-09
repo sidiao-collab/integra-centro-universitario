@@ -16,7 +16,7 @@ function estado() {
   const val = cartoes.find(c => c.executor !== 'nupeex' && c.aprovador === 'coord_acad'); val.fase = 'validacao'; val.enviadoEm = '2026-11-20T10:00:00Z';
   return { ...b, cartoes, evidencias, val };
 }
-function montar({ segredo = SEGREDO, provedor = true, hoje = QUINTA, destinatarios, falharPara, jaEnviado = [] } = {}) {
+function montar({ segredo = SEGREDO, provedor = true, ativo = true, hoje = QUINTA, destinatarios, falharPara, jaEnviado = [], eventos = [] } = {}) {
   const e = estado(), chamadas = { enviados: [], concluidos: [], reservas: [] };
   const dest = destinatarios || [
     { user_id: 'u-nupeex', email: 'nupeex@exemplo.invalid', perfil_id: 'nupeex', papel: 'executor', cursos: [] },
@@ -26,9 +26,10 @@ function montar({ segredo = SEGREDO, provedor = true, hoje = QUINTA, destinatari
   ];
   const db = { destinatarios: async () => dest, registros: async col => (col === 'perfis' ? e.perfis : e[col] || []),
     reservar: async (u, t) => { chamadas.reservas.push([u, t]); return jaEnviado.includes(u) ? null : chamadas.reservas.length; },
-    concluir: async (id, itens, ok, erro) => { chamadas.concluidos.push({ id, itens, ok, erro }); } };
+    concluir: async (id, itens, ok, erro) => { chamadas.concluidos.push({ id, itens, ok, erro }); },
+    avisosPendentes: async () => eventos, avisoConcluir: async (id, ok, erro) => { chamadas.avisos = [...(chamadas.avisos || []), { id, ok, erro }]; } };
   const enviar = async m => { if (m.para === falharPara) { const x = new Error('SEGREDO-NA-MENSAGEM'); x.name = 'ErroBrevo'; x.status = 401; throw x; } chamadas.enviados.push(m); };
-  return { e, chamadas, deps: { projeto: 'integra-cu', segredo, provedor, hoje, db, enviar } };
+  return { e, chamadas, deps: { projeto: 'integra-cu', segredo, provedor, ativo, hoje, db, enviar } };
 }
 const chamar = (deps, corpo = { tipo: 'dia' }, { cab = SEGREDO, metodo = 'POST' } = {}) => executar(new Request('https://x/functions/v1/lembretes', { method: metodo, headers: { 'x-cron-segredo': cab, 'content-type': 'application/json' }, body: metodo === 'POST' ? JSON.stringify(corpo) : undefined }), deps);
 
@@ -111,4 +112,62 @@ test('envio de teste: uma mensagem de exemplo para um endereço, sem ler dados n
   const recusa = montar(); recusa.deps.enviar = async () => { const e = new Error('x'); e.name = 'ErroBrevo'; e.status = 400; e.detalhe = 'Sender not valid'; throw e; };
   const antes = console.error; console.error = () => {}; const f = await chamar(recusa.deps, { teste_para: 'a@exemplo.invalid' }); console.error = antes;
   assert.deepEqual(await f.json(), { erro: 'O provedor recusou o envio.', status: 400, detalhe: 'Sender not valid' });
+});
+
+// ---- avisos por movimentação
+import { montarAviso, montarAvisosAgrupados } from '../supabase/functions/lembretes/avisos.js';
+const cargo = id => ({ coord_odo: 'Coordenação de Odontologia', coord_acad: 'Coordenação Acadêmica', nupeex: 'NUPEEX' }[id] || id);
+const ev = (id, tipo, destinos, dados = {}, ator = 'coord_odo', alvo = 'CUR-ODO-ACA') => ({ id, tipo, col: 'cartoes', alvo, ator, destinos, dados: { titulo: 'Relatório do curso', ...dados } });
+const DEST_AV = [
+  { user_id: 'u-odo', email: 'odo@exemplo.invalid', perfil_id: 'coord_odo', papel: 'executor', cursos: ['odo'] },
+  { user_id: 'u-acad', email: 'acad@exemplo.invalid', perfil_id: 'coord_acad', papel: 'gestor', cursos: ['*'] },
+];
+
+test('avisos: o e-mail diz o que aconteceu, traz o texto digitado e diz o que fazer agora, conforme o papel', () => {
+  const m = montarAviso(ev(1, 'envio', [], {}), 'aprovador', cargo);
+  assert.match(m.assunto, /CUR-ODO-ACA aguarda a sua aprovação/); assert.match(m.texto, /Coordenação de Odontologia enviou a tarefa CUR-ODO-ACA — Relatório do curso para validação/); assert.match(m.texto, /aprove ou devolva/);
+  const d = montarAviso(ev(2, 'devolucao', [], { texto: 'Falta o <anexo>' }, 'coord_acad'), 'executor', cargo);
+  assert.match(d.texto, /Justificativa da devolução\n“Falta o <anexo>”/); assert.match(d.texto, /reenvie a tarefa para validação/); assert.match(d.html, /Falta o &lt;anexo&gt;/); assert.ok(!d.html.includes('<anexo>'));
+  assert.match(montarAviso(ev(3, 'comentario', [], { texto: 'oi' }), 'informado', cargo).texto, /Apenas para sua ciência/);
+  const evd = montarAviso({ ...ev(4, 'evidencia_enviada', []), col: 'evidencias', alvo: 'EV-9', dados: {} }, 'validador', cargo); assert.match(evd.texto, /enviou a evidência EV-9 para validação/); assert.match(evd.html, /logo-integra\.png/);
+});
+
+test('avisos: envia a cada pessoa o que é dela, nunca a quem agiu; encerra cada evento; sem destinatário também encerra', async () => {
+  const eventos = [ev(10, 'envio', [{ perfil: 'coord_acad', papel: 'aprovador' }]), ev(11, 'devolucao', [{ perfil: 'coord_odo', papel: 'executor' }], { texto: 'Falta o anexo' }, 'coord_acad'), ev(12, 'bloqueio', [{ perfil: 'cpa', papel: 'executor' }], { texto: 'x' })];
+  const { deps, chamadas } = montar({ destinatarios: DEST_AV, eventos });
+  const r = await chamar(deps, { tipo: 'avisos' }); const s = await r.json();
+  assert.equal(r.status, 200); assert.equal(s.enviados, 2); assert.equal(s.sem_destinatario, 1);
+  assert.deepEqual(chamadas.enviados.map(m => m.para).sort(), ['acad@exemplo.invalid', 'odo@exemplo.invalid']);
+  assert.match(chamadas.enviados.find(m => m.para === 'odo@exemplo.invalid').texto, /Falta o anexo/);
+  assert.deepEqual(chamadas.avisos.map(a => [a.id, a.ok]).sort(), [[10, true], [11, true], [12, true]]); assert.equal(chamadas.reservas.length, 0, 'avisos não usam a reserva diária');
+  assert.equal(chamadas.enviados.length, 2); assert.ok(chamadas.enviados.every(m => m.tag === 'avisos'));
+});
+
+test('avisos: funcionam no fim de semana; simulação não envia nem encerra; sem provedor 503', async () => {
+  const eventos = [ev(10, 'envio', [{ perfil: 'coord_acad', papel: 'aprovador' }])];
+  const a = montar({ destinatarios: DEST_AV, eventos, hoje: SABADO }); assert.equal((await (await chamar(a.deps, { tipo: 'avisos' })).json()).enviados, 1);
+  const b = montar({ destinatarios: DEST_AV, eventos }); const s = await (await chamar(b.deps, { tipo: 'avisos', simular: true })).json();
+  assert.equal(b.chamadas.enviados.length, 0); assert.ok(!b.chamadas.avisos); assert.deepEqual(s.previsao, [{ cargo: 'coord_acad', avisos: 1 }]); assert.ok(!JSON.stringify(s).includes('@'));
+  assert.equal((await chamar(montar({ provedor: false, eventos }).deps, { tipo: 'avisos' })).status, 503);
+});
+
+test('avisos: mais de cinco para a mesma pessoa viram um e-mail só, sem o texto digitado', async () => {
+  const eventos = Array.from({ length: 8 }, (_, i) => ev(20 + i, 'comentario', [{ perfil: 'coord_acad', papel: 'aprovador' }], { texto: 'SEGREDO-DO-COMENTARIO' }, 'coord_odo', 'T-' + i));
+  const { deps, chamadas } = montar({ destinatarios: DEST_AV, eventos }); const s = await (await chamar(deps, { tipo: 'avisos' })).json();
+  assert.equal(chamadas.enviados.length, 1); assert.equal(s.agrupados, 1); assert.match(chamadas.enviados[0].assunto, /8 movimentações/); assert.ok(!chamadas.enviados[0].texto.includes('SEGREDO-DO-COMENTARIO')); assert.equal(chamadas.avisos.length, 8);
+  assert.match(montarAvisosAgrupados([{ ev: eventos[0], papel: 'aprovador' }], cargo).texto, /Coordenação de Odontologia comentou/);
+});
+
+test('avisos: falha do provedor marca o evento para nova tentativa e guarda só o nome e o status', async () => {
+  const eventos = [ev(30, 'envio', [{ perfil: 'coord_acad', papel: 'aprovador' }])];
+  const { deps, chamadas } = montar({ destinatarios: DEST_AV, eventos, falharPara: 'acad@exemplo.invalid' });
+  const antes = console.error; console.error = () => {}; const s = await (await chamar(deps, { tipo: 'avisos' })).json(); console.error = antes;
+  assert.equal(s.falhas, 1); assert.deepEqual(chamadas.avisos, [{ id: 30, ok: false, erro: 'ErroBrevo 401' }]); assert.ok(!JSON.stringify(chamadas.avisos).includes('SEGREDO-NA-MENSAGEM'));
+});
+
+test('trava de liberação: sem LEMBRETES_ATIVOS nada vai à equipe (dia, semana e avisos), mas teste e simulação funcionam', async () => {
+  const eventos = [ev(40, 'envio', [{ perfil: 'coord_acad', papel: 'aprovador' }])];
+  for (const tipo of ['dia', 'semana', 'avisos']) { const { deps, chamadas } = montar({ ativo: false, destinatarios: DEST_AV, eventos }); assert.equal((await chamar(deps, { tipo })).status, 503, tipo); assert.equal(chamadas.enviados.length, 0); }
+  const t = montar({ ativo: false }); assert.equal((await chamar(t.deps, { teste_para: 'a@exemplo.invalid' })).status, 200); assert.equal(t.chamadas.enviados.length, 1);
+  assert.equal((await chamar(montar({ ativo: false, destinatarios: DEST_AV, eventos }).deps, { tipo: 'avisos', simular: true })).status, 200);
 });

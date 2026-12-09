@@ -13,6 +13,8 @@ const hojeBrasilia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America
 const db = {
   async destinatarios() { const { data, error } = await sb.rpc('lembretes_destinatarios', { p_projeto: PROJETO }); if (error) throw error; return data || []; },
   async registros(col: string) { const { data, error } = await sb.rpc('lembretes_dados', { p_projeto: PROJETO, p_col: col }); if (error) throw error; return data || []; },
+  async avisosPendentes() { const { data, error } = await sb.rpc('avisos_pendentes', { p_limite: 100 }); if (error) throw error; return data || []; },
+  async avisoConcluir(id: number, ok: boolean, erro: string | null) { const { error } = await sb.rpc('avisos_concluir', { p_id: id, p_ok: ok, p_erro: erro }); if (error) throw error; },
   async reservar(user: string, tipo: string) { const { data, error } = await sb.rpc('lembretes_reservar', { p_projeto: PROJETO, p_user: user, p_tipo: tipo }); if (error) throw error; return data; },
   async concluir(id: number, itens: number, ok: boolean, erro: string | null) { const { error } = await sb.rpc('lembretes_concluir', { p_id: id, p_itens: itens, p_ok: ok, p_erro: erro }); if (error) throw error; },
 };
@@ -24,4 +26,4 @@ async function enviar({ para, assunto, html, texto, tag }: { para: string; assun
   if (!r.ok) { const e = new Error('Brevo recusou o envio'); e.name = 'ErroBrevo'; const x = e as Error & { status?: number; detalhe?: string }; x.status = r.status; x.detalhe = String((await r.json().catch(() => ({}))).message || ''); throw e; }
 }
 
-Deno.serve((req: Request) => executar(req, { projeto: PROJETO, segredo: Deno.env.get('CRON_SEGREDO') || '', provedor: !!(chave && remetente), hoje: hojeBrasilia(), db, enviar, pausa: (ms: number) => new Promise(r => setTimeout(r, ms)) }));
+Deno.serve((req: Request) => executar(req, { projeto: PROJETO, segredo: Deno.env.get('CRON_SEGREDO') || '', provedor: !!(chave && remetente), ativo: Deno.env.get('LEMBRETES_ATIVOS') === 'sim', hoje: hojeBrasilia(), db, enviar, pausa: (ms: number) => new Promise(r => setTimeout(r, ms)) }));
