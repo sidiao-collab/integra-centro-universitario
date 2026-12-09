@@ -31,6 +31,17 @@ export class BackendSupabase {
     if (!r.ok) throw new Error(j.erro || 'O assistente não respondeu. Tente de novo.');
     return j;
   }
+  /** Relê no Drive os documentos das evidências (função "previas", só administrador e gestão) e atualiza o texto da prévia. Devolve { lidas, atualizadas, iguais, falhas }. */
+  async atualizarPrevias() {
+    const { data } = await this.sb.auth.getSession();
+    if (!data.session) throw new Error('Entre no sistema para atualizar.');
+    let r;
+    try { r = await fetch(`${this.cfg.supabaseUrl}/functions/v1/previas`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token, apikey: this.cfg.supabaseAnonKey }, body: '{}' }); }
+    catch { throw new Error('Sem conexão com o servidor. Tente de novo.'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || 'Não foi possível atualizar pelo Drive. Tente de novo.');
+    return j;
+  }
   urlRetorno() { return this.cfg.urlRetorno || location.origin + location.pathname; }
   /** Login por e-mail e senha. Não há cadastro aberto: a conta é criada pelo administrador, com senha provisória. */
   async entrar(email, senha) {

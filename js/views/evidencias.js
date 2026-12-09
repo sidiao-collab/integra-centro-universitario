@@ -175,7 +175,7 @@ export function render(app) {
   const s = app.store, f = app.params, p = app.perfil(), cart = s.lista('cartoes');
   const lista = s.lista('evidencias').filter(e => (!f.curso || (e.cursos || []).includes(f.curso)) && (!f.ind || (e.indicadores || []).includes(f.ind)) && (!f.req || (e.requisitos || []).includes(f.req)) && (!f.sit || e.situacao === f.sit) && (!f.cls || e.classificacao === f.cls) && (!f.resp || e.responsavel === f.resp)).sort((a, b) => ordNat(b.id, a.id));
   const sel = (nome, opts, rot) => `<label>${rot} <select name="${nome}" data-ac="filtro">${opts.map(([v, l]) => `<option value="${esc(v)}"${(f[nome] || '') === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-  return `<section class="painel"><div class="linha-titulo"><h2>Evidências <small>(${lista.length})</small></h2>${p.papel !== 'leitor' ? '<button class="btn primario" data-a="nova-evidencia">+ Enviar evidência</button>' : ''}</div>
+  return `<section class="painel"><div class="linha-titulo"><h2>Evidências <small>(${lista.length})</small></h2>${p.papel !== 'leitor' ? '<button class="btn primario" data-a="nova-evidencia">+ Enviar evidência</button>' : ''}${ehGestor(p) && app.backend.modo === 'equipe' ? ' <button class="btn" data-a="atualizar-drive" title="Relê no Drive os documentos das evidências e atualiza a prévia">⟳ Atualizar do Drive</button>' : ''}</div>
     <p>Cada evidência tem ID, origem, período, versão, unidade, classificação de acesso, validade, responsável e vínculos. Um relatório da clínica pode comprovar extensão; o indicador de infraestrutura pede dado próprio sobre adequação, acessibilidade, manutenção e uso.</p>
     <div class="filtros">${sel('sit', [['', 'Todas'], ...Object.entries(SIT)], 'Situação')}${sel('curso', [['', 'Todos'], ...app.opcoesCursos()], 'Curso')}${sel('ind', [['', 'Todos'], ...app.cat.map(i => [i.codigo, i.codigo])], 'Indicador')}${sel('req', [['', 'Todos'], ...s.lista('requisitos').map(r => [r.id, r.id])], 'Requisito')}${sel('cls', [['', 'Todas'], ...Object.keys(CLASSIFICACOES).map(k => [k, k])], 'Acesso')}</div>
     ${lista.length ? `<div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>ID</th><th>Título</th><th>Período · versão</th><th>Acesso</th><th>Situação</th><th>Validade</th><th>Responsável</th><th>Vínculos</th></tr></thead><tbody>
@@ -184,4 +184,14 @@ export function render(app) {
     </tbody></table></div>` : '<p class="vazio-msg">Nenhuma evidência registrada neste filtro. Envie a primeira a partir de um cartão ou pelo botão acima.</p>'}
   </section>`;
 }
-export const acoes = { 'nova-evidencia': app => novaEvidencia(app) };
+let atualizando = false;
+export const acoes = { 'nova-evidencia': app => novaEvidencia(app),
+  async 'atualizar-drive'(app, el) {
+    if (atualizando) return; atualizando = true; const rot = el.textContent; el.disabled = true; el.textContent = 'Lendo o Drive…';
+    try {
+      const r = await app.backend.atualizarPrevias();
+      toast(`Drive lido: ${r.atualizadas.length} atualizada(s), ${r.iguais} sem mudança${r.falhas.length ? `, ${r.falhas.length} com falha (${r.falhas.slice(0, 3).map(f => f.id).join(', ')}${r.falhas.length > 3 ? '…' : ''})` : ''}.`, r.falhas.length ? 'erro' : 'ok');
+      app.render();
+    } catch (err) { toast(err.message, 'erro'); }
+    finally { atualizando = false; el.disabled = false; el.textContent = rot; }
+  } };
