@@ -168,7 +168,7 @@ test('avisos: falha do provedor marca o evento para nova tentativa e guarda só 
 test('trava de liberação: sem LEMBRETES_ATIVOS nada vai à equipe (dia, semana e avisos), mas teste e simulação funcionam', async () => {
   const eventos = [ev(40, 'envio', [{ perfil: 'dir_acad', papel: 'aprovador' }])];
   for (const tipo of ['dia', 'semana', 'avisos']) { const { deps, chamadas } = montar({ ativo: false, destinatarios: DEST_AV, eventos }); assert.equal((await chamar(deps, { tipo })).status, 503, tipo); assert.equal(chamadas.enviados.length, 0); }
-  const t = montar({ ativo: false }); assert.equal((await chamar(t.deps, { teste_para: 'a@exemplo.invalid' })).status, 200); assert.equal(t.chamadas.enviados.length, 1);
+  const t = montar({ ativo: false }); assert.equal((await chamar(t.deps, { teste_para: 'a@exemplo.invalid' })).status, 503, 'o teste de envio também espera a liberação'); assert.equal(t.chamadas.enviados.length, 0);
   assert.equal((await chamar(montar({ ativo: false, destinatarios: DEST_AV, eventos }).deps, { tipo: 'avisos', simular: true })).status, 200);
 });
 
@@ -179,3 +179,20 @@ test('texto digitado: vai no e-mail; evidência restrita e a chave de emergênci
   const emergencia = montarAviso(ev(52, 'comentario', [], { texto: 'SEGREDO-DE-EMERGENCIA' }), 'aprovador', cargo, { semTexto: true });
   assert.match(emergencia.texto, /O texto está no sistema/); assert.ok(!emergencia.texto.includes('SEGREDO-DE-EMERGENCIA') && !emergencia.html.includes('SEGREDO-DE-EMERGENCIA'));
 });
+
+test('auditoria: link digitado sai do e-mail, o código no assunto é cortado, segredo de outro tamanho e corpo nulo são recusados', async () => {
+  const m = montarAviso(ev(60, 'comentario', [], { texto: 'Acesse https://site-falso.example/x ou www.golpe.example agora' }, 'dir_acad', 'CUR-' + 'X'.repeat(80)), 'aprovador', cargo);
+  assert.ok(!/site-falso|golpe/.test(m.texto + m.html), 'sem link digitado'); assert.match(m.texto, /\[link removido\]/);
+  assert.ok(m.assunto.length < 120, 'assunto curto');
+  const a = montar(); assert.equal((await chamar(a.deps, { tipo: 'dia' }, { cab: SEGREDO + 'x' })).status, 401); assert.equal((await chamar(a.deps, { tipo: 'dia' }, { cab: SEGREDO.slice(0, 5) })).status, 401);
+  const n = montar(); const r = await executar(new Request('https://x/f', { method: 'POST', headers: { 'x-cron-segredo': SEGREDO }, body: 'null' }), n.deps); assert.equal(r.status, 200, 'corpo null vira lembrete do dia');
+});
+
+test('auditoria: provedor recusando tudo para depois de poucas falhas (não insiste em cada par)', async () => {
+  const dest = Array.from({ length: 12 }, (_, i) => ({ user_id: 'u' + i, email: `p${i}@exemplo.invalid`, perfil_id: 'cargo' + i, papel: 'executor', cursos: [] }));
+  const eventos = dest.map((d, i) => ev(70 + i, 'envio', [{ perfil: d.perfil_id, papel: 'aprovador' }]));
+  const x = montar({ destinatarios: dest, eventos }); let tentativas = 0; x.deps.enviar = async () => { tentativas++; const e = new Error('x'); e.name = 'ErroBrevo'; e.status = 500; throw e; };
+  const r = await (await chamar(x.deps, { tipo: 'avisos' })).json();
+  assert.equal(tentativas, 5); assert.equal(r.falhas, 5);
+});
+

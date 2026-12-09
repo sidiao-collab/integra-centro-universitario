@@ -36,12 +36,12 @@ export function render(app) {
         <dt>Avaliação externa</dt><dd>${esc(AVAL[c.avaliacao.tipo || ''])}${c.avaliacao.conceito ? ' · conceito ' + c.avaliacao.conceito : ''} ${c.avaliacao.verificada ? chip('✓ verificada', 'st-atende') : chip('? não verificada', 'st-a_verificar')}${c.conceitoRelatadoPdi ? `<br><small>PDI relata conceito ${c.conceitoRelatadoPdi} — relato, não homologação.</small>` : ''}</dd>
         <dt>Coordenação</dt><dd>${app.pessoa(c.coordenacao)}</dd>
         ${ex ? `<dt>Por que não conta</dt><dd><ul class="motivos">${ex.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul></dd>` : ''}
-        <dt>Cartões</dt><dd>${cs.map(k => `<button class="link" data-a="cartao" data-id="${k.id}">${k.id}</button> <small>${esc(ROTULO_FASE[k.fase])}</small>`).join(' · ') || '—'} ${cs.length ? `<a href="${app.link('kanban', { curso: c.id })}">(abrir no Kanban)</a>` : ''}</dd>
-        <dt>Indicadores</dt><dd>${inds.map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>
+        <dt>Cartões</dt><dd>${cs.map(k => `<button class="link" data-a="cartao" data-id="${esc(k.id)}">${esc(k.id)}</button> <small>${esc(ROTULO_FASE[k.fase])}</small>`).join(' · ') || '—'} ${cs.length ? `<a href="${app.link('kanban', { curso: c.id })}">(abrir no Kanban)</a>` : ''}</dd>
+        <dt>Indicadores</dt><dd>${inds.map(i => `<button class="link" data-a="indicador" data-id="${esc(i)}">${esc(i)}</button>`).join(' · ') || '—'}</dd>
         <dt>Evidências</dt><dd>${evs.length ? `<a href="${app.link('evidencias', { curso: c.id })}">${evs.length} registrada(s), ${evs.filter(e => e.situacao === 'aceita').length} aceita(s)</a>` : 'nenhuma'}</dd>
         ${c.notas ? `<dt>Notas</dt><dd>${esc(c.notas)}</dd>` : ''}
       </dl>
-      ${ehGestor(app.perfil()) ? `<button class="btn" data-a="editar-curso" data-id="${c.id}">Conferência regulatória</button>` : ''}
+      ${ehGestor(app.perfil()) ? `<button class="btn" data-a="editar-curso" data-id="${esc(c.id)}">Conferência regulatória</button>` : ''}
     </details></article>`; }).join('')}</div>`;
 }
 

@@ -68,10 +68,12 @@ function moldura(titulo, blocos) {
 }
 
 /** Um e-mail para uma pessoa sobre um evento. `papel` é o papel dela nesse evento (executor, aprovador, informado...). */
-export function montarAviso(ev, papel, cargo, opcoes = {}) {
+export function montarAviso(ev0, papel, cargo, opcoes = {}) {
+  const ev = { ...ev0, alvo: String(ev0.alvo || '').slice(0, 40) };   // o código vai no assunto: sem limite, texto livre ocuparia o assunto
   const titulo = (ASSUNTO[ev.tipo] || (id => `Movimentação em ${id}`))(ev.alvo);
   const blocos = [{ rotulo: 'O que aconteceu', texto: oQueAconteceu(ev, cargo) }];
-  const t = String(ev.dados?.texto || '').trim();
+  // Links digitados saem do e-mail: ele vem do remetente oficial e um link falso pareceria confiável.
+  const t = String(ev.dados?.texto || '').replace(/(https?:\/\/|www\.)\S+/gi, '[link removido]').trim();
   // Texto digitado vai no e-mail, salvo: evidência restrita/sigilosa (sem_texto) ou chave de emergência (AVISOS_SEM_TEXTO=sim).
   if (ROTULO_TEXTO[ev.tipo] && (opcoes.semTexto || ev.dados?.sem_texto)) blocos.push({ rotulo: ROTULO_TEXTO[ev.tipo], texto: 'O texto está no sistema. Abra o item para ler.' });
   else if (t && ROTULO_TEXTO[ev.tipo]) blocos.push({ rotulo: ROTULO_TEXTO[ev.tipo], texto: `“${t}”` });

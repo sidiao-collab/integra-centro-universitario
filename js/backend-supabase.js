@@ -7,11 +7,17 @@ export class BackendSupabase {
   constructor(cfg) { this.modo = 'equipe'; this.cfg = cfg; this.sb = null; this.membro = null; }
 
   async conectar() {
-    const { createClient } = await import(this.cfg.sdkUrl || 'https://esm.sh/@supabase/supabase-js@2');
+    const { createClient } = await import(this.cfg.sdkUrl || './vendor/supabase-js-2.120.0.mjs');
     this.sb = createClient(this.cfg.supabaseUrl, this.cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     const { data } = await this.sb.auth.getSession();
     this.sessaoAuth = data.session;
+    if (data.session) await this.conferirSenhaProvisoria();
     return !!data.session;
+  }
+  /** O servidor é quem sabe se a senha provisória ainda vale (o metadado da conta a própria pessoa edita). */
+  async conferirSenhaProvisoria() {
+    const { data } = await this.sb.rpc('senha_provisoria_pendente');
+    this._provisoria = data === true;
   }
   /** Assistente de IA (função no servidor; a chave da IA nunca chega ao navegador). Devolve { texto, aviso } ou lança Error com a mensagem do servidor. */
   async assistente(acao, alvoId) {
@@ -34,9 +40,10 @@ export class BackendSupabase {
       if (/invalid login credentials/i.test(m)) throw new Error('E-mail ou senha incorretos. Confira os dois; se esqueceu a senha, peça ao administrador uma nova senha provisória.');
       if (/email not confirmed/i.test(m)) throw new Error('Esta conta ainda não foi liberada. Avise o administrador.');
       if (/rate limit|too many/i.test(m)) throw new Error('Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.');
-      throw new Error('Não foi possível entrar: ' + m);
+      console.warn('login:', m); throw new Error('Não foi possível entrar agora. Confira o e-mail e a senha e tente de novo; se continuar, avise o administrador.');
     }
     this.sessaoAuth = data.session;
+    await this.conferirSenhaProvisoria();
   }
   /** Cadastro individual: a pessoa cria a própria conta. Sem convite válido, fica aguardando a aprovação do administrador. */
   async cadastrar({ nome, email, senha, cargo, codigo }) {
@@ -70,7 +77,7 @@ export class BackendSupabase {
     return data;
   }
   /** Primeiro acesso: a senha provisória precisa ser trocada por uma senha pessoal. */
-  precisaDefinirSenha() { return !!this.sessaoAuth && this.sessaoAuth.user?.user_metadata?.senha_provisoria === true; }
+  precisaDefinirSenha() { return !!this.sessaoAuth && (this._provisoria === true || this.sessaoAuth.user?.user_metadata?.senha_provisoria === true); }
   async definirSenha(nova) {
     const { data, error } = await this.sb.auth.updateUser({ password: nova, data: { senha_provisoria: false } });
     if (error) {
@@ -79,6 +86,9 @@ export class BackendSupabase {
       if (/at least|weak|should be/i.test(m)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
       throw new Error('Não foi possível gravar a senha: ' + m);
     }
+    const { error: e2 } = await this.sb.rpc('senha_provisoria_concluir');
+    if (e2) throw new Error((e2.message || 'Não foi possível concluir a troca de senha.').replace(/^NEGADO:/, ''));
+    this._provisoria = false;
     if (data?.user && this.sessaoAuth) this.sessaoAuth.user = data.user;
   }
   async sair() { await this.sb.auth.signOut(); location.reload(); }
@@ -131,7 +141,7 @@ export class BackendSupabase {
   async enviarAnexo(evidenciaId, arquivo) {
     const caminho = `${this.cfg.projeto}/${evidenciaId}/${Date.now()}-${arquivo.name.replace(/[^\w.\-]+/g, '_')}`;
     const { error } = await this.sb.storage.from('evidencias').upload(caminho, arquivo, { upsert: false });
-    if (error) throw new Error('Falha ao enviar o anexo: ' + error.message);
+    if (error) throw new Error(/mime|type|size|exceed/i.test(error.message || '') ? 'Arquivo não aceito: use PDF, imagem, Word, Excel, PowerPoint, texto, CSV ou ZIP, com até 20 MB.' : 'Falha ao enviar o anexo: ' + error.message);
     return caminho;
   }
   async urlAnexo(caminho) {

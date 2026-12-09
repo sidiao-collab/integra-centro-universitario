@@ -19,13 +19,13 @@ function secFontes(app) {
       <p>${esc(x.notas)}</p>
       ${x.divergencias.length ? `<ul class="avisos-lista">${x.divergencias.map(d => `<li><strong>Divergência:</strong> ${esc(d)}</li>`).join('')}</ul>` : ''}
       <p class="meta">${/^https?:/.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a>` : esc(x.url || 'sem endereço')} · afeta: ${[...s.lista('requisitos').filter(r => r.fontes.includes(x.id)).map(r => `<a href="${app.link('elegibilidade', { req: r.id })}">${r.id}</a>`)].join(', ') || '—'}${x.historico.length ? ` · ${x.historico.length} versão(ões) anterior(es) preservada(s)` : ''}</p>
-      ${gestor ? `<button class="btn mini" data-a="editar-fonte" data-id="${x.id}">Atualizar consulta</button>` : ''}</details></article>`).join('')}
+      ${gestor ? `<button class="btn mini" data-a="editar-fonte" data-id="${esc(x.id)}">Atualizar consulta</button>` : ''}</details></article>`).join('')}
   </section>`;
 }
 
 function secCobertura(app) {
   const s = app.store, r = relatorioCobertura(app.cat, s.lista('indicadores'), s.lista('cartoes'), app.versao), meta = s.cfg('meta');
-  const l = (rot, arr, ok = 'nenhum') => `<tr><th scope="row">${rot}</th><td>${arr.length ? arr.map(c => `<button class="link" data-a="indicador" data-id="${c}">${c}</button>`).join(', ') : ok}</td></tr>`;
+  const l = (rot, arr, ok = 'nenhum') => `<tr><th scope="row">${rot}</th><td>${arr.length ? arr.map(c => `<button class="link" data-a="indicador" data-id="${esc(c)}">${esc(c)}</button>`).join(', ') : ok}</td></tr>`;
   return `<section class="painel" id="cobertura"><h2>Cobertura do catálogo — ${esc(app.versao.id)}</h2>
     <p>${r.integro ? chip('✓ catálogo íntegro', 'st-atende') : chip('✕ catálogo com falhas', 'st-nao_atende')} ${r.total} códigos distintos de ${r.esperadoTotal} esperados. ${meta.versaoInstrumentoConfirmada ? chip('✓ versão confirmada', 'st-atende') : chip('? versão aplicável não confirmada', 'st-a_verificar')} ${meta.catalogoRevisadoPor ? `Sínteses revisadas por ${app.pessoa(meta.catalogoRevisadoPor)}.` : 'Sínteses ainda não conferidas com o PDF oficial.'}</p>
     <div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><tbody>
@@ -41,7 +41,7 @@ function secMetas(app) {
   return `<section class="painel" id="metas"><h2>Metas do PDI 2026–2030 <small>Quadro 61</small></h2>
     <p>Meta interna do PDI, com linha de base, resultado apurado, período e método de contagem em campos separados. A meta de conceito 5 nos cursos avaliados é distinta da meta de CI deste projeto.</p>
     <div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>Objetivo</th><th>Meta 2030</th><th>Linha de base</th><th>Resultado apurado</th><th>Período · método</th><th>Responsável</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
-    ${s.lista('metas').map(m => `<tr><th scope="row">${esc(m.objetivo)}<br><small>${esc(m.perspectiva)}</small></th><td>${esc(m.meta)}</td><td>${esc(m.linhaBase ?? 'não apurada')}</td><td>${esc(m.resultado ?? 'não apurado')}</td><td>${esc(m.periodo || '—')}<br><small>${esc(m.metodo || '')}</small></td><td>${app.pessoa(m.responsavel)}</td><td>${gestor ? `<button class="btn mini" data-a="editar-meta" data-id="${m.id}">Apurar</button>` : ''}</td></tr>`).join('')}
+    ${s.lista('metas').map(m => `<tr><th scope="row">${esc(m.objetivo)}<br><small>${esc(m.perspectiva)}</small></th><td>${esc(m.meta)}</td><td>${esc(m.linhaBase ?? 'não apurada')}</td><td>${esc(m.resultado ?? 'não apurado')}</td><td>${esc(m.periodo || '—')}<br><small>${esc(m.metodo || '')}</small></td><td>${app.pessoa(m.responsavel)}</td><td>${gestor ? `<button class="btn mini" data-a="editar-meta" data-id="${esc(m.id)}">Apurar</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
 
@@ -50,7 +50,7 @@ function secPerfis(app) {
   return `<section class="painel" id="perfis"><h2>Perfis, papéis e escopos</h2>
     <p>RACI editável por cargo e portaria de designação. ${equipe ? 'No modo de equipe, papel e escopo valem conforme a tabela <code>membros</code> do servidor.' : 'No modo demonstrativo a troca de perfil serve para ensaiar o fluxo; não é controle de acesso.'} Designações anteriores são preservadas no histórico.</p>
     <div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>Cargo</th><th>Papel</th><th>Escopo de cursos</th>${nomes ? '<th>Designado(a) · portaria</th>' : ''}<th><span class="sr">Ações</span></th></tr></thead><tbody>
-    ${s.lista('perfis').map(x => `<tr><th scope="row">${esc(x.cargo)}</th><td>${esc(PAPEIS[x.papel])}</td><td>${x.cursos.includes('*') ? 'todos' : x.cursos.map(c => esc(s.get('cursos', c)?.nome || c)).join(', ') || 'apenas cartões atribuídos'}</td>${nomes ? `<td>${esc(app.nomes.get(x.id) || x.nome || 'não designado')}${x.portaria ? ' · ' + esc(x.portaria) : ''}</td>` : ''}<td>${adm ? `<button class="btn mini" data-a="editar-perfil" data-id="${x.id}">Editar</button>` : ''}</td></tr>`).join('')}
+    ${s.lista('perfis').map(x => `<tr><th scope="row">${esc(x.cargo)}</th><td>${esc(PAPEIS[x.papel])}</td><td>${x.cursos.includes('*') ? 'todos' : x.cursos.map(c => esc(s.get('cursos', c)?.nome || c)).join(', ') || 'apenas cartões atribuídos'}</td>${nomes ? `<td>${esc(app.nomes.get(x.id) || x.nome || 'não designado')}${x.portaria ? ' · ' + esc(x.portaria) : ''}</td>` : ''}<td>${adm ? `<button class="btn mini" data-a="editar-perfil" data-id="${esc(x.id)}">Editar</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
     ${adm && equipe ? `<div id="acessos" class="acessos"><h3>Cadastros aguardando aprovação</h3><div id="ac-pend" aria-live="polite"><p class="nota">Carregando…</p></div>
       <h3>Convidar uma pessoa</h3><p>Escolha o cargo e gere um convite. A pessoa abre o link, cria a própria senha e já entra com o cargo certo. Cada convite vale para uma pessoa, por 14 dias.</p>
@@ -72,7 +72,7 @@ function secConfig(app) {
     ${app.backend.modo === 'local' ? `<p><button class="btn" data-a="reiniciar-local">Recarregar a base inicial neste navegador</button> <small>Exporte antes, se quiser guardar o que fez.</small></p>` : ''}
   </section>
   <section class="painel" id="dependencias"><h2>O que depende da instituição</h2>
-    <ul class="lista">${pend.map(c => `<li><button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button> ${esc(c.titulo)} <span class="meta">${app.pessoa(c.executor)} · ${esc(ROTULO_FASE[c.fase])} · preencher em: ${esc(c.produto)}</span></li>`).join('')}</ul></section>`;
+    <ul class="lista">${pend.map(c => `<li><button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button> ${esc(c.titulo)} <span class="meta">${app.pessoa(c.executor)} · ${esc(ROTULO_FASE[c.fase])} · preencher em: ${esc(c.produto)}</span></li>`).join('')}</ul></section>`;
 }
 
 export function render(app) {

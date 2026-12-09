@@ -34,8 +34,8 @@ export function render(app) {
     <h4>Visita virtual ${tipoVisita === 'virtual' ? chip('designada', 'st-atende') : ''}</h4>${check('virtual', ag.checklists.virtual)}
   </section>
   <section class="painel"><h3>Prazos oficiais e vencimentos de documentos</h3>
-    ${oficiais.length ? `<ul class="lista">${oficiais.map(c => `<li>${fmtData(c.prazoOficial)} — <button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button> ${esc(c.titulo.slice(0, 80))} <span class="meta">${app.pessoa(c.executor)}</span></li>`).join('')}</ul>` : '<p>Nenhum prazo oficial registrado. Registre-os nos cartões apenas com origem em ato ou sistema oficial.</p>'}
-    ${venc.length ? `<h4>Documentos com validade</h4><ul class="lista">${venc.map(e => `<li>${fmtData(e.validade)} ${diasAte(e.validade) < 60 ? chip(diasAte(e.validade) < 0 ? '⚠ vencido' : '⚠ ' + diasAte(e.validade) + ' dias', 'alerta') : ''} — <button class="link" data-a="evidencia" data-id="${e.id}">${e.id}</button> <span class="meta">renovação: ${app.pessoa(e.responsavel)}</span></li>`).join('')}</ul>` : '<p>Nenhum documento com validade registrado (certidões, laudos, licenças entram como evidências com data de vencimento).</p>'}
+    ${oficiais.length ? `<ul class="lista">${oficiais.map(c => `<li>${fmtData(c.prazoOficial)} — <button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button> ${esc(c.titulo.slice(0, 80))} <span class="meta">${app.pessoa(c.executor)}</span></li>`).join('')}</ul>` : '<p>Nenhum prazo oficial registrado. Registre-os nos cartões apenas com origem em ato ou sistema oficial.</p>'}
+    ${venc.length ? `<h4>Documentos com validade</h4><ul class="lista">${venc.map(e => `<li>${fmtData(e.validade)} ${diasAte(e.validade) < 60 ? chip(diasAte(e.validade) < 0 ? '⚠ vencido' : '⚠ ' + diasAte(e.validade) + ' dias', 'alerta') : ''} — <button class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button> <span class="meta">renovação: ${app.pessoa(e.responsavel)}</span></li>`).join('')}</ul>` : '<p>Nenhum documento com validade registrado (certidões, laudos, licenças entram como evidências com data de vencimento).</p>'}
   </section>`;
 }
 

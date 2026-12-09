@@ -83,5 +83,5 @@ export const GLOSSARIO = {
   quem: ['Quem faz e quem aprova', 'Toda entrega tem uma pessoa que faz e outra que aprova. Nas entregas críticas, não pode ser a mesma pessoa.'],
 };
 /** Botão "?" que abre a explicação de um termo. */
-export const termo = (chave, rotulo) => `${rotulo ? esc(rotulo) + ' ' : ''}<button class="gloss" data-a="glossario" data-id="${chave}" aria-label="O que é ${esc(GLOSSARIO[chave]?.[0] || chave)}?">?</button>`;
+export const termo = (chave, rotulo) => `${rotulo ? esc(rotulo) + ' ' : ''}<button class="gloss" data-a="glossario" data-id="${esc(chave)}" aria-label="O que é ${esc(GLOSSARIO[chave]?.[0] || chave)}?">?</button>`;
 export function abrirGlossario(chave) { const g = GLOSSARIO[chave]; if (g) dialogo({ titulo: g[0], corpo: `<p>${esc(g[1])}</p><p><a href="#/ajuda" data-fechar>Ver todos os termos e o passo a passo</a></p>` }); }

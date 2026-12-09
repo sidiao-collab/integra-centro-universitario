@@ -1,7 +1,7 @@
 // Edge Function "lembretes" (Deno). Chamada só pelo agendador do banco (pg_cron + pg_net), com o cabeçalho x-cron-segredo.
 // Publicar com --no-verify-jwt. Segredos (nunca no repositório): BREVO_API_KEY, LEMBRETES_REMETENTE, CRON_SEGREDO.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY o próprio Supabase injeta. A função só LÊ dados e grava no registro de envios.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { executar } from './nucleo.js';
 
 const chave = Deno.env.get('BREVO_API_KEY') || '', remetente = Deno.env.get('LEMBRETES_REMETENTE') || '';

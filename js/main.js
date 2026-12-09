@@ -300,7 +300,7 @@ async function iniciar() {
       if (!logado) { $('#topo-info').innerHTML = '<span class="chip modo-equipe">Modo de equipe</span>'; return telaAcesso(backend); }
       if (backend.precisaDefinirSenha()) { $('#topo-info').innerHTML = '<span class="chip modo-equipe">Modo de equipe</span>'; return telaSenha(backend); }
     } catch (e) {
-      $('#conteudo').innerHTML = `<section class="painel erro"><h2>Serviço da equipe indisponível</h2><p>${esc(e.message)}</p><p>Nenhum dado foi alterado. Tente novamente; se persistir, avise o administrador institucional.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`;
+      $('#conteudo').innerHTML = `<section class="painel erro"><h2>Serviço da equipe indisponível</h2><p>${esc(e.message)}</p><p>Nenhum dado foi alterado. Tente novamente; se persistir, avise o administrador institucional.</p><button class="btn" data-a="recarregar">Tentar de novo</button></section>`;
       return;
     }
   } else {
@@ -309,7 +309,7 @@ async function iniciar() {
   }
   app.backend = backend; app.store = new Store(backend);
   try { await app.store.iniciar(); }
-  catch (e) { $('#conteudo').innerHTML = `<section class="painel erro"><h2>Falha ao carregar o projeto</h2><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`; return; }
+  catch (e) { $('#conteudo').innerHTML = `<section class="painel erro"><h2>Falha ao carregar o projeto</h2><p>${esc(e.message)}</p><button class="btn" data-a="recarregar">Tentar de novo</button></section>`; return; }
   if (backend.modo === 'equipe') {
     if (app.store.sessao?.semDesignacao) return telaPendente(backend, app.store.sessao.email);
     (await backend.nomes()).forEach(n => app.nomes.set(n.perfil_id, n.nome));
@@ -337,3 +337,5 @@ iniciar();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !globalThis.__SEM_SW) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+// A CSP não aceita onclick inline: o botão "Tentar de novo" das telas de erro usa este ouvinte.
+document.addEventListener('click', e => { if (e.target.closest?.('[data-a="recarregar"]')) location.reload(); });

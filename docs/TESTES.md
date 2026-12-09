@@ -193,3 +193,8 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 - **Defeito corrigido:** o administrador (conta da Direção Acadêmica) não via "Aceitar" e "Devolver" na evidência nem a evidência na lista "validar" do Hoje: a tela só reconhecia `validador` e `gestor`, embora o servidor já permitisse. Coberto por teste de lógica e de interface.
 - **Exercitado (automático):** lógica 56, SQL 21 (0015), assistente 17 (pedido de parecer sem link, nome de arquivo, responsável e autorizados; sigilosa recusada), interface 29 de 29 (botões, "O que conferir", visualização de imagem e de arquivo que não abre, rascunho da IA preenchendo o campo sem enviar).
 - **Não exercitado:** chamada real ao modelo (sem chave), abertura de anexo do Storage real e visualização de PDF em iframe no Chrome com URL assinada.
+
+## Auditoria de segurança (09/12/2026)
+
+- **Exercitado (automático):** SQL 22 (evidência alheia, segregação em dois passos, validador x sigilosa, troca de responsável, anexo em pasta alheia, contador, senha provisória barrando e liberando, `anon` sem `app.*`); lembretes (link removido, assunto curto, segredo de outro tamanho, corpo nulo, parada após 5 falhas, teste de envio só com a liberação); assistente (`<` escapado no pedido); interface 29 de 29 com a CSP restrita ao projeto.
+- **Não exercitado:** senha provisória de ponta a ponta no navegador real; SDK local `js/vendor` em login real; `antiframe.js` dentro de um site hostil; limites do bucket (20 MB e tipos) com upload real; ataque XSS real. Não houve teste de invasão ativo.

@@ -31,7 +31,7 @@ export function render(app) {
   const k = indicadoresDoPainel(app), s = app.store, meta = s.cfg('meta');
   const [cls, tit, txt] = SIT[k.eleg.situacao], chk = checklistDe(app);
   const tile = (n, rot, href, cls2 = '', sub = '') => `<a class="tile ${cls2}" href="${href}"><strong>${n}</strong><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</a>`;
-  const cartLinha = c => `<li><button class="link" data-a="cartao" data-id="${c.id}">${esc(c.id)}</button> ${esc(c.titulo.slice(0, 90))}${c.titulo.length > 90 ? '…' : ''}
+  const cartLinha = c => `<li><button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button> ${esc(c.titulo.slice(0, 90))}${c.titulo.length > 90 ? '…' : ''}
       <span class="meta">${app.pessoa(c.executor)} → valida: ${app.pessoa(c.aprovador)} · prazo ${fmtData(c.prazoInterno)} · ${esc(ROTULO_FASE[c.fase])}</span></li>`;
 
   // 3. indicadores distantes do nível 5
@@ -80,7 +80,7 @@ export function render(app) {
     <p class="sobre">3 · Qual indicador ainda está distante do nível 5?</p>
     ${avaliados.length === 0
       ? `<h3>Nenhum indicador avaliado ainda</h3><p>${sim.cobertura.aplicaveis} indicadores aguardam nota de avaliador interno. Ausência de nota não é nota 1 nem NSA.</p>`
-      : `<h3>${distantes.length ? 'Menores notas registradas' : 'Todos os avaliados estão no nível 5'}</h3><ul class="lista">${distantes.map(i => `<li><button class="link" data-a="indicador" data-id="${i.codigo}">${i.codigo}</button> ${esc(i.titulo)} ${chip('nota ' + est.get(i.codigo).nota)} <span class="meta">${app.pessoa(est.get(i.codigo).responsavel)}</span></li>`).join('')}</ul>`}
+      : `<h3>${distantes.length ? 'Menores notas registradas' : 'Todos os avaliados estão no nível 5'}</h3><ul class="lista">${distantes.map(i => `<li><button class="link" data-a="indicador" data-id="${esc(i.codigo)}">${esc(i.codigo)}</button> ${esc(i.titulo)} ${chip('nota ' + est.get(i.codigo).nota)} <span class="meta">${app.pessoa(est.get(i.codigo).responsavel)}</span></li>`).join('')}</ul>`}
     ${sim.intervalo ? `<p>Intervalo interno: <strong>${fmt2(sim.intervalo.conservador)}</strong> (conservador) a <strong>${fmt2(sim.intervalo.otimista)}</strong> (otimista), com ${sim.cobertura.aplicaveis - sim.cobertura.avaliados} sem nota.</p>` : ''}
     <p>Faltam avaliações: ${Object.values(sim.eixos).map(e => `<a href="${app.link('indicadores', { eixo: e.eixo, lacuna: 'sem_nota' })}">Eixo ${e.eixo}: ${e.faltam}</a>`).join(' · ')}</p>
     ${k.eleg.situacao !== 'apto' && sim.ciContinuo !== null ? '<p class="nota alerta-txt">⚠ O conceito simulado não afasta a pendência regulatória indicada acima.</p>' : ''}

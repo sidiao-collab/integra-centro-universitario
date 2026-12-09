@@ -60,7 +60,7 @@ export async function tratar(req, deps) {
   try { r = await deps.modelo({ system: SISTEMA, pedido }); }
   catch (e) { console.error('assistente: falha do modelo', e?.name, e?.status); return resp(502, { erro: 'O assistente não respondeu. Tente de novo.' }); }
 
-  sb.rpc('ia_concluir', { p_id: uso, p_entrada: r.entrada ?? 0, p_saida: r.saida ?? 0 }).then(() => {}, () => {}); // melhor esforço
+  try { await sb.rpc('ia_concluir', { p_id: uso, p_entrada: r.entrada ?? 0, p_saida: r.saida ?? 0 }); } catch { /* melhor esforço */ }
   if (r.parada === 'refusal') return resp(422, { erro: 'O assistente não pôde responder a este pedido. Escreva o documento sem ele.' });
   if (!r.texto?.trim()) return resp(502, { erro: 'O assistente não respondeu. Tente de novo.' });
   return resp(200, { texto: r.texto, aviso: r.parada === 'max_tokens' ? AVISO + ' A resposta foi cortada por ser longa.' : AVISO });

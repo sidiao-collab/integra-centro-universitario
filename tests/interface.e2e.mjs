@@ -408,7 +408,7 @@ await caso('modo de equipe: criar conta por convite ou aguardar aprovação; ent
   const c3 = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await c3.newPage());
   await pg.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu' };" }));
   // Serviço de mentira (massa de teste): contas e pedidos ficam na sessão do navegador. Convite válido: BOMCONVITE1.
-  await pg.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+  await pg.route('**/js/vendor/supabase-js-*.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `
     const K='sdk-teste', ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"contas":{},"eu":null,"chamadas":[]}'), gravar=e=>sessionStorage.setItem(K,JSON.stringify(e));
     const sessao=e=>e.eu?{user:{id:'u-'+e.eu,email:e.eu,user_metadata:{nome:e.contas[e.eu].nome}}}:null;
     const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>{const e=ler();return{data:t==='membros'&&e.eu&&e.contas[e.eu].cargo?{perfil_id:e.contas[e.eu].cargo,papel:'executor',cursos:[],ativo:true}:null,error:null}},then:(ok)=>ok({data:[],error:null})};return q;};
@@ -456,7 +456,7 @@ await caso('modo de equipe (serviço simulado): painel do administrador, anexo n
   await c7.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu' };" }));
   await c7.route('https://wa.me/**', r => r.fulfill({ contentType: 'text/html', body: 'ok' }));
   await c7.route('https://exemplo.supabase.co/**', r => r.fulfill({ contentType: 'text/plain', body: 'arquivo fictício' }));
-  await c7.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+  await c7.route('**/js/vendor/supabase-js-*.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `
     const LINHAS=${JSON.stringify(linhas)}, K='sdk-adm';
     const ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"chamadas":[],"pend":[{"user_id":"u9","email":"nova@exemplo.invalid","nome":"Pessoa Fictícia","cargo":"Biblioteca","criado_em":"2026-12-08"}],"conv":[],"envios":[],"provisoria":false,"gravados":[]}'), gravar=e=>sessionStorage.setItem(K,JSON.stringify(e));
     const sessao=()=>({user:{id:'u-adm',email:'adm@exemplo.invalid',user_metadata:{senha_provisoria:ler().provisoria}}});
@@ -508,8 +508,10 @@ await caso('assistente de IA: aparece só se ligado e fora do perfil leitor; res
   const base = baseInicial(), linhas = Object.keys(base).filter(c => c !== 'historico').flatMap(col => base[col].map(({ id, v, ...dados }) => ({ col, id, dados: { ...dados, id }, versao: 1 })));
   const abrir = async (ligado, papel) => {
     const cx = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await cx.newPage());
+    // a CSP libera só o projeto real: o servidor de teste (exemplo.supabase.co) entra na lista só dentro deste teste
+    await cx.route(u => /\/(index\.html)?$/.test(u.pathname) && u.origin === new URL(BASE).origin, async r => { const resp = await r.fetch(); await r.fulfill({ response: resp, body: (await resp.text()).replaceAll('wtogysiswstcvvnfkqzx', 'exemplo') }); });
     await cx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu', assistente: ${ligado} };` }));
-    await cx.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+    await cx.route('**/js/vendor/supabase-js-*.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `
       const LINHAS=${JSON.stringify(linhas)};
       const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>({data:t==='membros'?{perfil_id:'admin_inst',papel:'${papel}',cursos:['*'],ativo:true}:null,error:null}),then:ok=>ok({data:t==='registros'?LINHAS:[],error:null})};return q;};
       export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),rpc:async()=>({data:null,error:null}),
@@ -539,11 +541,11 @@ await caso('aplicativo instalável (PWA): manifesto e ícones válidos; service 
   assert.equal(m.display, 'standalone'); assert.equal(m.lang, 'pt-BR'); assert.equal(m.theme_color, '#011753'); assert.ok(m.icons.some(i => i.sizes === '192x192') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   for (const i of m.icons) assert.equal((await cx.request.get(new URL(i.src, new URL(href, pg.url())).href)).status(), 200, i.src);
   await pg.evaluate(() => navigator.serviceWorker.ready); await pg.reload(); await pg.waitForFunction(() => !!navigator.serviceWorker.controller); await pg.waitForSelector('.hoje-topo');
-  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v2')).keys()).map(r => new URL(r.url).pathname));
+  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v3')).keys()).map(r => new URL(r.url).pathname));
   assert.ok(guardados.some(p => p.endsWith('/index.html') || p.endsWith('/')) && guardados.some(p => p.endsWith('js/main.js')) && guardados.some(p => p.endsWith('offline.html')), 'o básico foi guardado');
   await cx.setOffline(true); await pg.reload(); await pg.waitForSelector('.hoje-topo'); assert.match(await pg.locator('#conteudo').innerText(), /Hoje|hoje|Próxim|Aguard|Nada/i, 'abre sem rede');
   await cx.setOffline(false);
-  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v2')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
+  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v3')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
   await cx.close();
 });
 
@@ -640,7 +642,7 @@ await caso('lembretes por e-mail: a caixa em Conta só existe com a função lig
   const abrir = async ligado => {
     const cx = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await cx.newPage());
     await cx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu', lembretes: ${ligado} };` }));
-    await cx.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+    await cx.route('**/js/vendor/supabase-js-*.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `
       const LINHAS=${JSON.stringify(linhas)}, K='sdk-lem', ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"pref":true,"chamadas":[]}');
       const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>({data:t==='membros'?{perfil_id:'admin_inst',papel:'admin',cursos:['*'],ativo:true}:null,error:null}),then:ok=>ok({data:t==='registros'?LINHAS:[],error:null})};return q;};
       export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),

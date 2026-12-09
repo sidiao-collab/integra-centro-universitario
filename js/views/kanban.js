@@ -45,12 +45,12 @@ export function filtrarCartoes(app, f = app.params) {
 function cartaoHTML(app, c) {
   const p = app.perfil(), dest = destinosPossiveis(c, p, app.store.cfg('meta').regras), d = c.prazoOficial || c.prazoInterno, n = diasAte(d);
   const venc = d && n < 0 && c.fase !== 'concluido';
-  return `<li class="cartao pri-${c.prioridade}${c.bloqueio ? ' bloqueado' : ''}" draggable="${dest.length ? 'true' : 'false'}" tabindex="0" data-id="${c.id}" aria-label="${esc(c.id)}: ${esc(c.titulo)}. ${esc(ROTULO_FASE[c.fase])}${c.bloqueio ? '. Bloqueado' : ''}">
+  return `<li class="cartao pri-${c.prioridade}${c.bloqueio ? ' bloqueado' : ''}" draggable="${dest.length ? 'true' : 'false'}" tabindex="0" data-id="${esc(c.id)}" aria-label="${esc(c.id)}: ${esc(c.titulo)}. ${esc(ROTULO_FASE[c.fase])}${c.bloqueio ? '. Bloqueado' : ''}">
     <div class="cartao-topo"><span class="cid">${esc(c.id)}</span>${c.bloqueio ? chip('⛔ Bloqueado', 'bloq', c.bloqueio.motivo) : ''}${c.critico ? chip('crítico', 'forte') : ''}</div>
-    <button class="cartao-titulo link" data-a="cartao" data-id="${c.id}">${esc(c.titulo.length > 120 ? c.titulo.slice(0, 118) + '…' : c.titulo)}</button>
+    <button class="cartao-titulo link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.titulo.length > 120 ? c.titulo.slice(0, 118) + '…' : c.titulo)}</button>
     <div class="cartao-raci"><span>${c.fase === 'validacao' ? 'Aprova: ' + app.pessoa(c.aprovador) : 'Faz: ' + app.pessoa(c.executor)}</span></div>
     <div class="cartao-pe"><span class="${venc ? 'vencido' : ''}">${d ? (venc ? '⚠ venceu em ' : 'prazo ') + fmtData(d) : 'sem prazo'}</span>
-      ${dest.length ? `<label class="mover">Mover <select data-ac="mover" data-id="${c.id}" aria-label="Mover ${esc(c.id)} para"><option value="">—</option>${dest.map(x => `<option value="${x}">${esc(ROTULO_FASE[x])}</option>`).join('')}</select></label>` : ''}</div>
+      ${dest.length ? `<label class="mover">Mover <select data-ac="mover" data-id="${esc(c.id)}" aria-label="Mover ${esc(c.id)} para"><option value="">—</option>${dest.map(x => `<option value="${x}">${esc(ROTULO_FASE[x])}</option>`).join('')}</select></label>` : ''}</div>
   </li>`;
 }
 
@@ -199,7 +199,7 @@ export function abrirCartao(app, id) {
     <ul class="subtarefas">${c.subtarefas.map((t, i) => `<li><label><input type="checkbox" data-ak="sub" data-i="${i}"${t.ok ? ' checked' : ''}${edita ? '' : ' disabled'}> ${esc(t.t)}</label></li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>
     ${edita ? '<form class="inline-form" data-ak="nova-sub"><input name="t" placeholder="Nova subtarefa" maxlength="200" aria-label="Nova subtarefa"><button class="btn mini">Adicionar</button></form>' : ''}
     <h3>Evidências (${evs.length})</h3>
-    <ul class="lista">${evs.map(e => `<li><button class="link" data-a="evidencia" data-id="${e.id}">${e.id}</button> ${chipEv(e.situacao)}</li>`).join('') || '<li class="mudo">Nenhuma evidência vinculada.</li>'}</ul>
+    <ul class="lista">${evs.map(e => `<li><button class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button> ${chipEv(e.situacao)}</li>`).join('') || '<li class="mudo">Nenhuma evidência vinculada.</li>'}</ul>
     ${edita ? '<button class="btn" data-ak="nova-ev">Enviar evidência</button>' : ''}
     <div class="f-acoes">
       ${dest.map(d => `<button class="btn${d === 'concluido' ? ' primario' : ''}" data-ak="mover" data-d="${d}">${c.fase === 'validacao' && d === 'execucao' ? '↩ Devolver ao executor' : d === 'concluido' ? '✔ Validar e concluir' : c.fase === 'concluido' ? '↺ Reabrir' : d === 'validacao' ? '➜ Enviar à validação' : 'Mover para ' + esc(ROTULO_FASE[d])}</button>`).join('')}
@@ -214,10 +214,10 @@ export function abrirCartao(app, id) {
       <dt>Acompanham</dt><dd>${[...new Set([...c.consultados, ...c.informados])].map(x => app.pessoa(x)).join(' · ') || '—'}</dd>
       <dt>Prazo interno</dt><dd>${fmtData(c.prazoInterno)} <small>(${esc(c.origemPrazo || 'sem origem')})</small></dd><dt>Prazo oficial</dt><dd>${fmtData(c.prazoOficial)}</dd>
       <dt>Requisitos</dt><dd>${c.requisitos.map(r => `<a href="${app.link('elegibilidade', { req: r })}" data-fechar>${r}</a>`).join(' · ') || '—'}</dd>
-      <dt>Indicadores</dt><dd>${c.indicadores.map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>
+      <dt>Indicadores</dt><dd>${c.indicadores.map(i => `<button class="link" data-a="indicador" data-id="${esc(i)}">${esc(i)}</button>`).join(' · ') || '—'}</dd>
       <dt>Cursos</dt><dd>${c.cursos.map(x => `<a href="${app.link('cursos', { c: x })}" data-fechar>${esc(s.get('cursos', x)?.nome || x)}</a>`).join(' · ') || '—'}</dd>
       <dt>Ambiente</dt><dd>${esc(c.ambiente || '—')}</dd>
-      <dt>Dependências</dt><dd>${c.dependencias.map(d => `<button class="link" data-a="cartao" data-id="${d}">${d}</button>`).join(' · ') || '—'}</dd>
+      <dt>Dependências</dt><dd>${c.dependencias.map(d => `<button class="link" data-a="cartao" data-id="${esc(d)}">${esc(d)}</button>`).join(' · ') || '—'}</dd>
       <dt>Recurso</dt><dd>${esc(c.recurso || '—')}</dd>
     </dl>
     <h3>Decisões</h3><ul class="hist">${c.decisoes.map(d => `<li>${fmtQuando(d.quando)} · ${app.pessoa(d.quem)} · <strong>${esc(d.tipo)}</strong> — ${esc(d.texto)}</li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>

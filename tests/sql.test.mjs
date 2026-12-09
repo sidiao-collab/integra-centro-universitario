@@ -399,3 +399,54 @@ test('SQL 21. 0015: ações de parecer da IA só para quem avalia; as antigas se
   assert.ok((await rpc(U.odo, `select public.ia_reservar($1, 'explicar', 'PLN-05') as id`, [P]))[0].id, 'executor segue usando explicar');
   assert.ok((await rpc(U.admin, `select public.ia_reservar($1, 'parecer_aceitar', 'EV-1') as id`, [P]))[0].id, 'administrador avalia');
 });
+
+test('SQL 22. 0016 (auditoria): evidência alheia, segregação em dois passos, anexo, senha provisória e privilégios', async () => {
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  await db.exec(sql('0016_auditoria_seguranca.sql')); await db.exec(sql('0016_auditoria_seguranca.sql')); // idempotente
+  const VAL = '00000000-0000-4000-8000-0000000000a9';
+  await db.exec(`insert into auth.users (id, email) values ('${VAL}', 'val@teste.invalid'); insert into public.membros (projeto, user_id, perfil_id, papel, cursos) values ('${P}', '${VAL}', 'validador_x', 'validador', '{*}')`);
+  // (1) executor não vincula ao seu cartão a evidência restrita de outra pessoa (EV-0001 é da odontologia)
+  const cEnf = (await db.query(`select dados from public.registros where col='cartoes' and dados->>'executor'='coord_enf' limit 1`)).rows[0].dados;
+  const vEnf = (await ler(U.enf, 'cartoes', cEnf.id)).versao;
+  await assert.rejects(lote(U.enf, [op('cartoes', { ...cEnf, evidencias: [...(cEnf.evidencias || []), 'EV-0001'] }, vEnf)]), /evidência sua ou de acesso interno/);
+  const propria = { id: 'EV-ENF-22', titulo: 'Própria', classificacao: 'restrito', responsavel: 'coord_enf', situacao: 'enviada', cursos: ['enf'] };
+  await lote(U.enf, [op('evidencias', propria, 0), op('cartoes', { ...cEnf, evidencias: [...(cEnf.evidencias || []), 'EV-ENF-22'] }, vEnf)]);
+  // (2) quem não lê a evidência não a sobrescreve; ninguém além do gestor troca o responsável
+  const sig = { id: 'EV-SIG-22', titulo: 'Sigilosa', classificacao: 'sigiloso', responsavel: 'coord_odo', autorizados: [], situacao: 'enviada', cursos: ['odo'] };
+  await lote(U.odo, [op('evidencias', sig, 0)]);
+  await assert.rejects(lote(VAL, [op('evidencias', { ...sig, situacao: 'aceita' }, 1)]), /não tem acesso a esta evidência/);
+  const rest = (await ler(U.odo, 'evidencias', 'EV-0001'));
+  await assert.rejects(lote(U.odo, [op('evidencias', { ...rest.dados, responsavel: 'coord_enf' }, rest.versao)]), /muda o responsável/);
+  // (3) segregação: em "Em validação" ninguém muda critico/executor/aprovador, nem o administrador
+  const alvo = (await db.query(`select dados from public.registros where col='cartoes' and dados->>'fase'='fazer' limit 1`)).rows[0].dados;
+  let v = (await ler(U.admin, 'cartoes', alvo.id)).versao;
+  await lote(U.admin, [op('cartoes', { ...alvo, fase: 'validacao' }, v)]); v++;
+  await assert.rejects(lote(U.admin, [op('cartoes', { ...alvo, fase: 'validacao', critico: !alvo.critico }, v)]), /não é alterado/);
+  await assert.rejects(lote(U.admin, [op('cartoes', { ...alvo, fase: 'validacao', executor: 'admin_inst' }, v)]), /não é alterado/);
+  await lote(U.admin, [op('cartoes', { ...alvo, fase: 'fazer' }, v)]);
+  // (4) anexo: só em pasta nova, sua, ou de gestor/admin; sem arquivo no caminho não vale
+  const env = (uid, nome) => rpc(uid, `select app.pode_enviar_anexo($1) ok`, [nome]).then(r => r[0].ok);
+  assert.equal(await env(U.enf, `${P}/EV-0001/a.pdf`), false, 'pasta de evidência alheia');
+  assert.equal(await env(U.odo, `${P}/EV-0001/a.pdf`), true);
+  assert.equal(await env(U.enf, `${P}/EV-NOVA-9/a.pdf`), true, 'evidência ainda não registrada');
+  assert.equal(await env(U.acad, `${P}/EV-0001/a.pdf`), true, 'gestor');
+  assert.equal(await env(U.leitor, `${P}/EV-NOVA-9/a.pdf`), false);
+  assert.equal(await env(U.odo, `${P}/EV-0001`), false);
+  // (5) contador só aceita telas conhecidas
+  await db.exec('delete from public.uso_telas');
+  for (const t of ['hoje', 'qualquercoisa', 'abc']) await rpc(U.odo, `select public.uso_registrar($1, $2)`, [P, t]);
+  assert.equal((await db.query('select count(*)::int n from public.uso_telas')).rows[0].n, 1);
+  // (6) senha provisória é do servidor: sem acesso até trocar a senha de verdade
+  await rpc(U.admin, `select public.redefinir_senha($1,'enf@teste.invalid','provisoria22')`, [P]);
+  assert.equal((await rpc(U.enf, `select public.senha_provisoria_pendente() p`))[0].p, true);
+  await assert.rejects(lote(U.enf, [op('cartoes', { ...cEnf }, 1)]), /sem designação/);
+  await assert.rejects(rpc(U.enf, `select public.senha_provisoria_concluir()`), /Troque a senha/);
+  await assert.rejects(como(U.enf, () => db.query('select * from public.senha_provisoria')), /permission denied/);
+  await db.exec(`update auth.users set encrypted_password = 'hash:novasenha' where email = 'enf@teste.invalid'`);
+  await rpc(U.enf, `select public.senha_provisoria_concluir()`);
+  assert.equal((await rpc(U.enf, `select public.senha_provisoria_pendente() p`))[0].p, false);
+  assert.ok((await ler(U.enf, 'cartoes', cEnf.id)), 'volta a ler depois de trocar');
+  // (7) funções internas fechadas para anon
+  assert.equal((await db.query(`select has_function_privilege('anon', 'app.eu(text)', 'execute') a, has_function_privilege('authenticated', 'app.eu(text)', 'execute') b`)).rows[0].a, false);
+  assert.equal((await db.query(`select has_function_privilege('authenticated', 'app.eu(text)', 'execute') b`)).rows[0].b, true);
+});

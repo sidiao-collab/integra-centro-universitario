@@ -49,8 +49,8 @@ export function render(app) {
       <p>${{ apto: 'Requisitos impeditivos conferidos.', nao_confirmado: `Ainda não é possível instruir o pedido: ${eleg.pendentes.length} requisito(s) sem comprovação.`, impedido: `Há ${eleg.impedimentos.length} impedimento(s) regulatório(s).` }[eleg.situacao]} ${termo('requisito')}</p>
       <a class="prog-faixa" href="${app.link('checklist')}"><span class="prog-txt"><strong>${chk.pct}%</strong> Checklist geral da preparação <small>${String(chk.feitos).replace('.', ',')} de ${chk.total} itens</small></span>${barra(chk.pct, 'Checklist geral')}</a>
       <ol class="passos">${passos.map(s => `<li><p class="hoje-titulo">${esc(s.texto)}</p><p class="hoje-motivo">${esc(s.motivo)} Quem faz: ${app.pessoa(s.quem)}.</p>
-        ${s.link ? `<a class="btn" href="${app.link(s.link.aba, s.link.params)}">Abrir</a>` : s.indicador ? `<button class="btn" data-a="indicador" data-id="${s.indicador}">Abrir ${s.indicador}</button>` : ''}
-        ${s.cartao ? `<button class="btn" data-a="cartao" data-id="${s.cartao}">Ver tarefa</button>` : ''}</li>`).join('') || '<li>Nenhum passo pendente pelas regras do projeto.</li>'}</ol>
+        ${s.link ? `<a class="btn" href="${app.link(s.link.aba, s.link.params)}">Abrir</a>` : s.indicador ? `<button class="btn" data-a="indicador" data-id="${esc(s.indicador)}">Abrir ${s.indicador}</button>` : ''}
+        ${s.cartao ? `<button class="btn" data-a="cartao" data-id="${esc(s.cartao)}">Ver tarefa</button>` : ''}</li>`).join('') || '<li>Nenhum passo pendente pelas regras do projeto.</li>'}</ol>
       <div class="f-acoes"><a class="btn" href="${app.link('painel')}">Painel da reunião</a><a class="btn${segunda ? ' primario' : ''}" href="${app.link('relatorios', { t: 'pauta' })}">Pauta da semana (pronta)</a><a class="btn" href="${app.link('relatorios', { t: 'executivo' })}">Relatório executivo</a></div>
       <p class="nota">A pauta e o relatório são montados automaticamente com os dados do momento em que você abre.</p>
     </section>` : ''}

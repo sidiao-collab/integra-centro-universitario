@@ -105,10 +105,10 @@ export function abrirEvidencia(app, id) {
       <dt>Referência privada</dt><dd>${e.referencia ? (/^https?:\/\//i.test(e.referencia) ? `<a href="${esc(e.referencia)}" target="_blank" rel="noopener noreferrer">${esc(e.referencia)}</a>` : `<code>${esc(e.referencia)}</code>`) : '—'}</dd>
       <dt>Anexos</dt><dd>${anexosDe(e).map((a, i) => a.caminho ? `<button class="btn mini" data-ae="ver-anexo" data-i="${i}">👁 Visualizar ${esc(a.nome)}</button> <button class="btn mini" data-ae="abrir-anexo" data-i="${i}" aria-label="Abrir ${esc(a.nome)} em outra aba">↗ Abrir</button>` : `<span class="chip">📎 ${esc(a.nome)} (demonstração: não guardado)</span>`).join(' ') || 'Nenhum.'}</dd>
       <dt>Descrição</dt><dd>${esc(e.descricao || '—')}</dd>
-      <dt>Indicadores</dt><dd>${(e.indicadores || []).map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>
-      <dt>Requisitos</dt><dd>${(e.requisitos || []).join(' · ') || '—'}</dd>
+      <dt>Indicadores</dt><dd>${(e.indicadores || []).map(i => `<button class="link" data-a="indicador" data-id="${esc(i)}">${esc(i)}</button>`).join(' · ') || '—'}</dd>
+      <dt>Requisitos</dt><dd>${(e.requisitos || []).map(esc).join(' · ') || '—'}</dd>
       <dt>Cursos</dt><dd>${(e.cursos || []).map(c => esc(s.get('cursos', c)?.nome || c)).join(' · ') || '—'}</dd>
-      <dt>Cartões</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button>`).join(' · ') || '—'}</dd>
+      <dt>Cartões</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join(' · ') || '—'}</dd>
       <dt>Parecer</dt><dd>${e.parecer ? `${esc(e.parecer.texto)} — ${app.pessoa(e.parecer.por)}, ${fmtData(e.parecer.em)}` : 'Sem parecer.'}</dd></dl>
     <div class="previa" id="previa-anexo" tabindex="-1" hidden></div>
     ${valida && e.situacao === 'enviada' ? blocoConferir(e, cart, p, hojeISO()) : ''}
@@ -156,7 +156,7 @@ export function render(app) {
     <div class="filtros">${sel('sit', [['', 'Todas'], ...Object.entries(SIT)], 'Situação')}${sel('curso', [['', 'Todos'], ...app.opcoesCursos()], 'Curso')}${sel('ind', [['', 'Todos'], ...app.cat.map(i => [i.codigo, i.codigo])], 'Indicador')}${sel('req', [['', 'Todos'], ...s.lista('requisitos').map(r => [r.id, r.id])], 'Requisito')}${sel('cls', [['', 'Todas'], ...Object.keys(CLASSIFICACOES).map(k => [k, k])], 'Acesso')}</div>
     ${lista.length ? `<div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>ID</th><th>Título</th><th>Período · versão</th><th>Acesso</th><th>Situação</th><th>Validade</th><th>Responsável</th><th>Vínculos</th></tr></thead><tbody>
     ${lista.map(e => { const le = podeLerEvidencia(p, e, cart.filter(c => c.evidencias.includes(e.id)));
-      return `<tr><th scope="row"><button class="link forte" data-a="evidencia" data-id="${e.id}">${e.id}</button></th><td>${le ? esc(e.titulo) : '<em>conteúdo restrito ao seu perfil</em>'}</td><td>${le ? esc(e.periodo) + ' · v' + esc(e.versao) : '—'}</td><td>${chip(e.classificacao, 'cls-' + e.classificacao)}</td><td>${chip(SIT[e.situacao], 'ev-' + e.situacao)}</td><td>${fmtData(e.validade)}</td><td>${app.pessoa(e.responsavel)}</td><td>${[...(e.indicadores || []), ...(e.requisitos || [])].join(', ') || '—'}</td></tr>`; }).join('')}
+      return `<tr><th scope="row"><button class="link forte" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button></th><td>${le ? esc(e.titulo) : '<em>conteúdo restrito ao seu perfil</em>'}</td><td>${le ? esc(e.periodo) + ' · v' + esc(e.versao) : '—'}</td><td>${chip(e.classificacao, 'cls-' + e.classificacao)}</td><td>${chip(SIT[e.situacao], 'ev-' + e.situacao)}</td><td>${fmtData(e.validade)}</td><td>${app.pessoa(e.responsavel)}</td><td>${[...(e.indicadores || []), ...(e.requisitos || [])].join(', ') || '—'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<p class="vazio-msg">Nenhuma evidência registrada neste filtro. Envie a primeira a partir de um cartão ou pelo botão acima.</p>'}
   </section>`;
 }

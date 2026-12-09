@@ -66,7 +66,7 @@ export function render(app) {
     const prop = propostas.find(x => x.id === r.id);
     return `<article class="painel req compacto" id="${r.id}"><details${f.req === r.id || prop ? ' open' : ''}>
       <summary class="req-cab"><h3>${esc(r.id)} · ${esc(r.titulo)}</h3><span>${chip(st.icone + ' ' + st.rotulo, 'st-' + r.status)} ${r.impeditivo ? chip('pode impedir o pedido', 'forte') : ''}</span></summary>
-      ${prop && pode ? `<aside class="recomendacao"><div><p class="rec-rotulo">Proposta do sistema</p><p class="rec-texto">Confirmar como "Atende"</p><p class="rec-motivo">Evidência(s) aceita(s): ${prop.evidencias.join(', ')}. Nenhuma pendente ou devolvida. A decisão é sua.</p></div><button class="btn primario" data-a="verificar-req" data-id="${r.id}" data-proposta="1">Conferir e confirmar</button></aside>` : ''}
+      ${prop && pode ? `<aside class="recomendacao"><div><p class="rec-rotulo">Proposta do sistema</p><p class="rec-texto">Confirmar como "Atende"</p><p class="rec-motivo">Evidência(s) aceita(s): ${prop.evidencias.join(', ')}. Nenhuma pendente ou devolvida. A decisão é sua.</p></div><button class="btn primario" data-a="verificar-req" data-id="${esc(r.id)}" data-proposta="1">Conferir e confirmar</button></aside>` : ''}
       <p>${chip(NAT[r.natureza], '')}</p>
       <dl class="ficha">
         <dt>Fato exigido</dt><dd>${esc(r.fato)}</dd>
@@ -75,12 +75,12 @@ export function render(app) {
         <dt>Data-base</dt><dd>${fmtData(r.dataBase)}</dd>
         <dt>Responsáveis</dt><dd>${r.responsaveis.map(x => app.pessoa(x)).join(' · ')}</dd>
         ${calc ? `<dt>Cálculo automático</dt><dd>${esc(calc.rotulo)} ${calc.atende === null ? '' : calc.atende ? chip('✓ atinge', 'st-atende') : chip('✕ não atinge', 'st-nao_atende')} <a href="#${r.calc === 'oito' ? 'oito' : 'docentes'}" data-a="rolar" data-alvo="${r.calc === 'oito' ? 'oito' : 'docentes'}">ver memória</a></dd>` : ''}
-        <dt>Evidências</dt><dd>${ligadas.length ? ligadas.map(e => `<button class="link" data-a="evidencia" data-id="${e.id}">${e.id}</button> ${chipEv(e.situacao)}`).join(' · ') : 'Nenhuma evidência vinculada.'}</dd>
-        <dt>Tarefas</dt><dd>${cartoes.map(c => `<button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button>`).join(' · ') || '—'}</dd>
+        <dt>Evidências</dt><dd>${ligadas.length ? ligadas.map(e => `<button class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button> ${chipEv(e.situacao)}`).join(' · ') : 'Nenhuma evidência vinculada.'}</dd>
+        <dt>Tarefas</dt><dd>${cartoes.map(c => `<button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join(' · ') || '—'}</dd>
         <dt>Validação</dt><dd>${r.validacao ? `${esc(r.validacao.fundamento)} — ${app.pessoa(r.validacao.por)}, ${fmtData(r.validacao.em)}` : 'Não validado.'}</dd>
         ${r.notas ? `<dt>Notas</dt><dd>${esc(r.notas)}</dd>` : ''}
       </dl>
-      <div class="f-acoes">${cartoes[0] ? `<button class="btn primario" data-a="cartao" data-id="${cartoes[0].id}">Abrir a tarefa deste requisito</button>` : ''}${pode ? `<button class="btn" data-a="verificar-req" data-id="${r.id}">Registrar verificação</button>` : ''}</div>
+      <div class="f-acoes">${cartoes[0] ? `<button class="btn primario" data-a="cartao" data-id="${esc(cartoes[0].id)}">Abrir a tarefa deste requisito</button>` : ''}${pode ? `<button class="btn" data-a="verificar-req" data-id="${esc(r.id)}">Registrar verificação</button>` : ''}</div>
     </details></article>`;
   }).join('') || '<p class="painel">Nenhum requisito neste filtro.</p>'}
   ${blocoDocentes(app)}${blocoOito(app)}`;

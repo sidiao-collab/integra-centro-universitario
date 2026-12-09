@@ -27,7 +27,7 @@ function painelSimulacao(app) {
     <details><summary>Memória de cálculo e premissas</summary><ul>${reg.memoria.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
       <p class="nota">${esc(app.versao.premissaMediaEixo)}</p><p class="nota">${esc(reg.pendenciaFaixa || '')}</p>
       <p class="nota">Pendência, zero registros e ausência de evidência não são nota 1 nem NSA. NSA só sai do cálculo com fundamento da rubrica e validação. Tarefa concluída não gera pontos.</p></details>
-    ${reg.efeitos.length ? `<details><summary>Ações com maior efeito potencial no CI</summary><ol>${reg.efeitos.slice(0, 8).map(f => `<li><button class="link" data-a="indicador" data-id="${f.codigo}">${f.codigo}</button> ${esc(f.titulo.slice(0, 80))} — até +${fmt2(f.ganhoMax)} ${f.semNota ? '(sem nota; ganho medido a partir do piso 1)' : `(nota atual ${f.nota})`}</li>`).join('')}</ol></details>` : ''}
+    ${reg.efeitos.length ? `<details><summary>Ações com maior efeito potencial no CI</summary><ol>${reg.efeitos.slice(0, 8).map(f => `<li><button class="link" data-a="indicador" data-id="${esc(f.codigo)}">${esc(f.codigo)}</button> ${esc(f.titulo.slice(0, 80))} — até +${fmt2(f.ganhoMax)} ${f.semNota ? '(sem nota; ganho medido a partir do piso 1)' : `(nota atual ${f.nota})`}</li>`).join('')}</ol></details>` : ''}
     ${temHip ? `<div class="hipotese" role="note"><strong>CENÁRIO HIPOTÉTICO</strong> — não gravado; a avaliação registrada permanece intacta.<br>
       Notas supostas: ${Object.entries(hipoteses).sort((a, b) => ordNat(a[0], b[0])).map(([c, n]) => `${c} → ${n}`).join(' · ')}<br>
       Resultado: ${hip.ciContinuo !== null ? `CI contínuo <strong>${fmt2(hip.ciContinuo)}</strong>` : hip.intervalo ? `intervalo <strong>${fmt2(hip.intervalo.conservador)} – ${fmt2(hip.intervalo.otimista)}</strong>` : 'indefinido'}
@@ -60,7 +60,7 @@ export function render(app) {
     <p class="nota">${esc(NOTA_NIVEIS)}</p>
     <div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela ind"><thead><tr><th>Código</th><th>Indicador</th><th>Aplicabilidade</th><th>Nota</th><th>Evidência aceita</th><th>Ações</th><th>Responsável</th></tr></thead><tbody>
     ${lista.map(i => { const e = est.get(i.codigo), ac = cart.filter(c => c.indicadores.includes(i.codigo)), a = APL[nsaValido(e, i) ? 'nsa' : e.aplicabilidade.status === 'nsa' ? 'a_confirmar' : e.aplicabilidade.status];
-      return `<tr><th scope="row"><button class="link forte" data-a="indicador" data-id="${i.codigo}">${i.codigo}</button></th><td>${esc(i.titulo)}${i.conferir ? ' ' + chip('conferir redação', 'alerta') : ''}</td><td>${chip(a[0], a[1])}</td>
+      return `<tr><th scope="row"><button class="link forte" data-a="indicador" data-id="${esc(i.codigo)}">${esc(i.codigo)}</button></th><td>${esc(i.titulo)}${i.conferir ? ' ' + chip('conferir redação', 'alerta') : ''}</td><td>${chip(a[0], a[1])}</td>
         <td>${nsaValido(e, i) ? 'NSA' : Number.isInteger(e.nota) ? `<strong>${e.nota}</strong>` : '<span class="mudo">sem nota</span>'}${hipoteses[i.codigo] ? ` <small>(hip. ${hipoteses[i.codigo]})</small>` : ''}</td>
         <td>${cob.sem.includes(i.codigo) ? '<span class="mudo">não</span>' : '✓'}</td><td><a href="${app.link('kanban', { ind: i.codigo })}">${ac.length}</a></td><td>${app.pessoa(e.responsavel)}</td></tr>`; }).join('')}
     </tbody></table></div></section>`;
@@ -87,9 +87,9 @@ export function abrirIndicador(app, cod) {
       <dt>Avaliação interna</dt><dd>${Number.isInteger(e.nota) ? `<strong>Nota ${e.nota}</strong> — ${esc(e.justificativa)} (${app.pessoa(e.avaliadoPor)}, ${fmtData(e.avaliadoEm)})` : 'Sem nota. (Não equivale a nota 1 nem a NSA.)'}</dd>
       <dt>Responsável</dt><dd>${app.pessoa(e.responsavel)}</dd><dt>Aprovador</dt><dd>${app.pessoa(e.aprovador)}</dd>
       <dt>Prova esperada</dt><dd>${esc(i.provaEsperada)}</dd>
-      <dt>Prova existente</dt><dd>${evs.length ? evs.map(x => `<button class="link" data-a="evidencia" data-id="${x.id}">${x.id}</button> ${chipEv(x.situacao)}`).join(' · ') : 'Nenhuma evidência vinculada.'}${e.provaExistente ? '<br>' + esc(e.provaExistente) : ''}</dd>
+      <dt>Prova existente</dt><dd>${evs.length ? evs.map(x => `<button class="link" data-a="evidencia" data-id="${esc(x.id)}">${esc(x.id)}</button> ${chipEv(x.situacao)}`).join(' · ') : 'Nenhuma evidência vinculada.'}${e.provaExistente ? '<br>' + esc(e.provaExistente) : ''}</dd>
       <dt>Lacuna</dt><dd>${esc(e.lacuna || '—')}</dd>
-      <dt>Ações</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button> ${esc(ROTULO_FASE[c.fase])}`).join(' · ') || '<strong>Nenhuma ação cadastrada.</strong>'}</dd>
+      <dt>Ações</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button> ${esc(ROTULO_FASE[c.fase])}`).join(' · ') || '<strong>Nenhuma ação cadastrada.</strong>'}</dd>
       <dt>Produto e aceite</dt><dd>${esc(i.produto)} — ${esc(i.aceite)}</dd>
       <dt>Cursos que contribuem</dt><dd>${cursos.map(c => `<a href="${app.link('cursos', { c: c.id })}">${esc(c.nome)}</a>`).join(' · ') || 'Nenhum curso vinculado por cartão.'} <a href="${app.link('cursos', { ind: cod })}">(filtrar cursos)</a></dd>
     </dl>
