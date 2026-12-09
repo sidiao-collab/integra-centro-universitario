@@ -25,7 +25,7 @@ Rode as quatro suítes antes de publicar. Publicar = commit + push em `main` (o 
 - `data/seed.js` (base inicial: perfis/cargos, requisitos, cursos, tarefas), `data/iaie-2017.js` (50 indicadores)
 - `js/logic/` regras puras: `fluxo.js` (permissões e etapas), `recomendacoes.js` (tela Hoje e automações), `checklist.js`, `elegibilidade.js`, `simulacao.js`, `exemplos.js`
 - `js/views/` telas; `js/main.js` roteamento, login, cadastro; `js/backend-supabase.js` e `js/backend-local.js`
-- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário)
+- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário) · 0006 lembretes (`lembretes_pref`, `lembretes_log`)
 - `supabase/functions/assistente/` função Edge do assistente (publicar com `--no-verify-jwt`; a verificação é feita dentro, com `getUser`)
 - `manifest.webmanifest`, `sw.js`, `offline.html`: aplicativo instalável (PWA). O service worker só trata GET do próprio site, rede primeiro; Supabase e esm.sh nunca entram no cache. Mudou a lista `BASICO` ou o comportamento? Aumente `VERSAO` em `sw.js`.
 - `js/logic/identidade.js` (cores, fonte, textos do papel institucional), `js/logic/docx.js` (gera .docx sem dependências), `js/logic/modelos.js` (relatório de evidência, ata e parecer, todos com logotipo, cabeçalho, rodapé com código e página). Mudou a marca? Ajuste `css/marca.css` **e** `identidade.js`.
@@ -57,5 +57,5 @@ Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
 - Aprovar e devolver direto da tela Hoje; cartão de tarefa com o essencial e o resto em "Mais detalhes".
 - **Não exercitado no Supabase real**: upload e abertura de anexos (Storage) e senha provisória. Convite e aprovação: uso parcial.
 - No modo de equipe a pessoa não vê as evidências restritas dos outros: nunca gerar identificador sequencial a partir da lista visível.
-- Lembretes por e-mail/aviso no celular/WhatsApp: proposta em `docs/LEMBRETES.md`, **não implantada**, aguardando decisões da instituição (canal, domínio e remetente, LGPD).
+- Lembretes por e-mail (Brevo): `0006`, a função `lembretes` e o agendamento (pg_cron, 8h de Brasília) **estão no Supabase real**, mas **sem chave** (`BREVO_API_KEY` e `LEMBRETES_REMETENTE` só o responsável grava) e `lembretes: false` em `js/config.js`. Falta o remetente verificado no Brevo e a decisão de LGPD. Mudou `js/logic`? Rode `npm run regras:lembretes`. Ver `docs/LEMBRETES.md`. Aviso no celular e WhatsApp seguem como proposta.
 - Assistente de IA (v1: dois botões, sem texto livre): `0005` e a função **estão no Supabase real**, mas **sem chave** (`ANTHROPIC_API_KEY` é gravada só pelo responsável em Edge Functions › Secrets) e `assistente: false` em `js/config.js`. Falta testar uma chamada real ao modelo e a decisão de LGPD (processamento fora do Brasil) do Jurídico. Ver `docs/ASSISTENTE-IA.md`.

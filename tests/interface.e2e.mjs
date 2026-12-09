@@ -587,6 +587,32 @@ await caso('tarefas em foco: começa só com o que pede atenção; "Ver todas" e
   await cx.close();
 });
 
+await caso('lembretes por e-mail: a caixa em Conta só existe com a função ligada; liga e desliga a preferência da própria pessoa', async () => {
+  const { baseInicial } = await import('../data/seed.js');
+  const base = baseInicial(), linhas = Object.keys(base).filter(c => c !== 'historico').flatMap(col => base[col].map(({ id, v, ...dados }) => ({ col, id, dados: { ...dados, id }, versao: 1 })));
+  const abrir = async ligado => {
+    const cx = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await cx.newPage());
+    await cx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu', lembretes: ${ligado} };` }));
+    await cx.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+      const LINHAS=${JSON.stringify(linhas)}, K='sdk-lem', ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"pref":true,"chamadas":[]}');
+      const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>({data:t==='membros'?{perfil_id:'admin_inst',papel:'admin',cursos:['*'],ativo:true}:null,error:null}),then:ok=>ok({data:t==='registros'?LINHAS:[],error:null})};return q;};
+      export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),
+        rpc:async(fn,a)=>{const e=ler();e.chamadas.push([fn,a]);let data=null;if(fn==='lembretes_minha_pref')data=e.pref;if(fn==='lembretes_definir')e.pref=a.p_ativo;sessionStorage.setItem(K,JSON.stringify(e));return{data,error:null}},
+        auth:{getSession:async()=>({data:{session:{access_token:'t',user:{id:'u',email:'a@exemplo.invalid',user_metadata:{}}}}}),signOut:async()=>({})}});` }));
+    await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await pg.evaluate(() => document.querySelector('[data-a="conta"]').click()); await pg.waitForSelector('dialog[open]');
+    return { cx, pg };
+  };
+  let { cx, pg } = await abrir(false); assert.equal(await pg.locator('[data-ac="lembretes"]').count(), 0, 'desligado: sem caixa'); await cx.close();
+  ({ cx, pg } = await abrir(true)); const caixa = pg.locator('dialog[open] [data-ac="lembretes"]');
+  await pg.waitForFunction(() => document.querySelector('dialog[open] [data-ac="lembretes"]') && !document.querySelector('dialog[open] [data-ac="lembretes"]').disabled);
+  assert.equal(await caixa.isChecked(), true, 'padrão: ligado');
+  await caixa.uncheck(); await pg.waitForFunction(() => JSON.parse(sessionStorage.getItem('sdk-lem')).pref === false);
+  await pg.waitForFunction(() => !document.querySelector('dialog[open] [data-ac="lembretes"]').disabled); assert.equal(await caixa.isChecked(), false);
+  await caixa.check(); await pg.waitForFunction(() => JSON.parse(sessionStorage.getItem('sdk-lem')).pref === true);
+  assert.deepEqual((await pg.evaluate(() => JSON.parse(sessionStorage.getItem('sdk-lem')).chamadas)).filter(c => c[0] === 'lembretes_definir').map(c => c[1]), [{ p_projeto: 'integra-cu', p_ativo: false }, { p_projeto: 'integra-cu', p_ativo: true }]);
+  await cx.close();
+});
+
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');

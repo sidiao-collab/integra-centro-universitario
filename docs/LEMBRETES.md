@@ -1,7 +1,29 @@
-# Lembretes e resumo semanal: proposta de desenho (não implantado)
+# Lembretes e resumo semanal por e-mail (Brevo)
 
-Situação em 09/12/2026: **proposta para decisão**. Nada foi criado no Supabase, nenhum serviço de envio foi contratado e o
-site não envia aviso algum. Origem: auditoria de simplicidade, que apontou a falta de lembretes como a maior lacuna de
+**Situação em 09/12/2026: implantado, aguardando a conta do Brevo.** A migração `0006`, a função `lembretes` e o agendamento
+(dias úteis e segunda-feira, 8h de Brasília) estão no Supabase, mas **nenhum e-mail sai**: falta a chave do Brevo e um
+remetente verificado (a função responde 503 "Lembretes ainda não ativados"), e o site está com `lembretes: false` em
+`js/config.js`. O provedor escolhido pela instituição é o **Brevo**. A decisão de LGPD da seção 4 continua pendente do Jurídico/DPO.
+
+**Como ligar (só o responsável, nunca no chat nem no repositório):**
+1. Criar a conta no Brevo e **verificar o remetente** (um e-mail ou, melhor, o domínio da Faculdade, com SPF, DKIM e DMARC).
+2. Gerar uma chave de API (Brevo › SMTP e API › Chaves de API).
+3. Gravar em Supabase › Edge Functions › Secrets: `BREVO_API_KEY`, `LEMBRETES_REMETENTE` (o e-mail verificado) e, se quiser, `LEMBRETES_REMETENTE_NOME`. O `CRON_SEGREDO` já foi gravado.
+4. Se o Brevo recusar o envio por "IP não autorizado", desligar a restrição de IPs em Brevo › Segurança (as funções do Supabase não têm IP fixo).
+5. Testar: a simulação (`"simular": true`) mostra quem receberia, sem enviar. O primeiro envio real vai a quem tem pendência (hoje, 2 cargos).
+6. Trocar `lembretes: false` por `true` em `js/config.js` e publicar: aparece a caixa **Conta › Receber lembretes por e-mail**.
+
+**Código:** `supabase/functions/lembretes/` (`pedido.js` monta os e-mails, `nucleo.js` tem a lógica testável, `index.ts` liga ao Deno, ao Brevo e ao Supabase, `regras/` é cópia da regra do "urgente" da tela Hoje: rode `npm run regras:lembretes` ao mudar `js/logic`),
+`supabase/migrations/0006_lembretes.sql` e `supabase/lembretes_agendar.sql` (agendamento; o segredo vai para o Vault, **não** para o arquivo).
+Testes: `tests/lembretes.test.mjs`, SQL 12 e um caso de interface.
+
+**Diferenças em relação ao desenho original:** o link de desligar leva ao sistema (Conta), sem desligar com um clique no e-mail;
+a função lê os dados por uma função estreita (`lembretes_dados`, só cinco coleções), porque o papel de serviço não tem leitura
+direta das tabelas; o limite é de 250 envios por execução (o plano gratuito do Brevo envia 300 por dia).
+
+---
+
+*Desenho original (09/12/2026):* Origem: auditoria de simplicidade, que apontou a falta de lembretes como a maior lacuna de
 automação (hoje os avisos só aparecem quando a pessoa abre o sistema, e quase ninguém abre).
 
 ## 1. O que faz na primeira versão
@@ -50,7 +72,7 @@ alheia, nada sai sem pendência, um por dia, opt-out respeitado), SQL no PGlite 
 
 | Canal | Custo estimado | Esforço | Alcance | Recomendação |
 |---|---|---|---|---|
-| **A. E-mail** | grátis no volume previsto | baixo | toda pessoa com conta | **começar por aqui** |
+| **A. E-mail (Brevo)** | grátis no volume previsto | baixo | toda pessoa com conta | **implantado**, aguardando a chave |
 | **B. Aviso no celular (PWA)** | grátis | médio | quem instalou o aplicativo e aceitou | **segunda etapa**, junto com a instalação do PWA |
 | **C. WhatsApp** | por mensagem entregue, ver abaixo | alto | quem aceitar dar o número | só se A e B não bastarem |
 

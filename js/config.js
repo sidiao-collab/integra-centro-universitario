@@ -5,6 +5,7 @@ export const CONFIG = {
   supabaseUrl: 'https://wtogysiswstcvvnfkqzx.supabase.co',
   supabaseAnonKey: 'sb_publishable_WskyRF7DcDOqjv_c3aXNMw_cKPd0Mgs', // chave publicável: sem login e sem designação não lê nem grava nada (RLS)
   projeto: 'integra-cu',
+  lembretes: false,         // lembretes por e-mail: ligar (true) só depois de a chave do Brevo estar gravada no servidor
   assistente: false,        // assistente de IA: ligar (true) só depois de a chave estar gravada no servidor (Supabase › Edge Functions › Secrets)
   urlRetorno: 'https://sidiao-collab.github.io/integra-centro-universitario/',
 };

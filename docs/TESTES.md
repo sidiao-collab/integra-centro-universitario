@@ -144,6 +144,22 @@ Interface 26/26 com o caso "tarefas em foco": a tela abre com 42 de 136 tarefas 
 
 **Não exercitado:** teste de uso com pessoas reais (a auditoria recomenda 3 a 5 pessoas, 15 minutos). O Manual do Usuario em PDF ainda cita os nomes antigos das abas.
 
+## Lembretes por e-mail (Brevo, 09/12/2026)
+
+Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, interface 27/27.
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| Só o agendador entra (segredo errado 401, GET 405); sem a chave do provedor 503 e nada enviado; a simulação não mostra e-mails nem envia | lembretes | aprovado |
+| Cada pessoa recebe só o que é dela; quem não tem pendência não recebe; um por pessoa por dia; fim de semana ignorado | lembretes | aprovado |
+| O e-mail nunca leva comentário, justificativa, parecer nem título de evidência (só o código); texto escapado; falha do provedor registra só nome e status e não derruba os outros | lembretes | aprovado |
+| Resumo da semana só para Direção, Coordenação Acadêmica e PI; a regra do "urgente" copiada na função é idêntica à da tela Hoje | lembretes | aprovado |
+| Preferência por pessoa (padrão ligado); funções que expõem e-mails só para o papel de serviço; um envio por dia por tipo; o registro não guarda conteúdo nem e-mail | SQL 12 | aprovado |
+| Caixa em Conta só aparece com a função ligada; liga e desliga a preferência da própria pessoa | interface (serviço simulado) | aprovado |
+| Projeto real: permissões das funções conferidas (`anon` e `authenticated` sem execução das de serviço); caminho agendador → função → dados reais em simulação: 200, 2 cargos com pendência, nada enviado | consultas e `net.http_post` | conferido |
+
+**Não exercitado:** o envio real pelo Brevo (sem chave), a entrega na caixa de entrada (SPF, DKIM, DMARC, spam), a aparência do e-mail nos clientes de e-mail e o disparo automático das 8h (agendado; o primeiro disparo só valerá depois de a chave existir). O lembrete do PI listaria 28 itens: vale conferir se o volume é útil antes de ligar.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |

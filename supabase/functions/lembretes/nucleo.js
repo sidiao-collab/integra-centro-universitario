@@ -1,0 +1,41 @@
+// Núcleo da função "lembretes", testável sem rede: tudo o que toca o mundo entra por `deps`.
+// deps: { projeto, segredo, provedor (boolean), hoje (AAAA-MM-DD, Brasília), db, enviar, pausa }
+import { itensHoje } from './regras/recomendacoes.js';
+import { montarDia, montarSemana, CARGOS_RESUMO } from './pedido.js';
+
+const LIMITE_POR_EXECUCAO = 250; // o plano gratuito do Brevo envia 300 por dia
+const igual = (a, b) => { if (!a || !b || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
+const resp = (status, corpo) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+const diaDaSemana = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
+
+export async function executar(req, deps) {
+  if (req.method !== 'POST') return resp(405, { erro: 'Método não permitido.' });
+  if (!deps.segredo) return resp(503, { erro: 'Lembretes ainda não ativados.' });
+  if (!igual(req.headers.get('x-cron-segredo') || '', deps.segredo)) return resp(401, { erro: 'Não autorizado.' });
+  let corpo = {}; try { corpo = await req.json(); } catch { /* corpo vazio = lembrete do dia */ }
+  const tipo = corpo.tipo === 'semana' ? 'semana' : 'dia', simular = corpo.simular === true;
+  if (!simular && !deps.provedor) return resp(503, { erro: 'Lembretes ainda não ativados.' });
+  if ([0, 6].includes(diaDaSemana(deps.hoje))) return resp(200, { tipo, ignorado: 'fim de semana', enviados: 0 });
+
+  let destinatarios, cartoes, evidencias, requisitos, cursos, perfis;
+  try { [destinatarios, cartoes, evidencias, requisitos, cursos, perfis] = await Promise.all([deps.db.destinatarios(), ...['cartoes', 'evidencias', 'requisitos', 'cursos', 'perfis'].map(c => deps.db.registros(c))]); }
+  catch (e) { console.error('lembretes: falha ao ler os dados', e?.name, e?.code); return resp(500, { erro: 'Falha ao ler os dados.', detalhe: `${e?.name || 'Erro'} ${e?.code || ''} ${String(e?.message || '').slice(0, 160)}`.trim() }); } // só chega aqui quem passou pelo segredo
+  const estado = { cartoes, evidencias, requisitos, cursos, indicadores: [], fontes: [], metas: [] };
+  const resumo = tipo === 'semana' ? montarSemana(cartoes, deps.hoje) : null;
+  const saida = { tipo, simulado: simular, enviados: 0, sem_pendencia: 0, ja_enviados: 0, falhas: 0, previsao: [] };
+
+  for (const d of destinatarios) {
+    if (saida.enviados >= LIMITE_POR_EXECUCAO) break;
+    let mensagem;
+    if (tipo === 'semana') mensagem = CARGOS_RESUMO.includes(d.perfil_id) ? resumo : null;
+    else { const base = perfis.find(p => p.id === d.perfil_id) || {}; mensagem = montarDia(itensHoje({ ...base, id: d.perfil_id, papel: d.papel, cursos: d.cursos }, estado, deps.hoje)); }
+    if (!mensagem) { saida.sem_pendencia++; continue; }
+    if (simular) { saida.previsao.push({ cargo: d.perfil_id, itens: mensagem.itens }); continue; }
+    const id = await deps.db.reservar(d.user_id, tipo);
+    if (id == null) { saida.ja_enviados++; continue; }
+    try { await deps.enviar({ para: d.email, assunto: mensagem.assunto, html: mensagem.html, texto: mensagem.texto, tag: 'lembretes-' + tipo }); await deps.db.concluir(id, mensagem.itens, true, null); saida.enviados++; }
+    catch (e) { console.error('lembretes: falha no envio', e?.name, e?.status); await deps.db.concluir(id, mensagem.itens, false, `${e?.name || 'Erro'} ${e?.status || ''}`.trim()).catch(() => {}); saida.falhas++; }
+    await deps.pausa?.(300);
+  }
+  return resp(200, saida);
+}

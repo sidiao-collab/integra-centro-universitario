@@ -8,6 +8,7 @@ export const CONFIG = {
   supabaseUrl: '',        // ex.: 'https://xxxxxxxx.supabase.co'
   supabaseAnonKey: '',    // chave pública (anon/publishable)
   projeto: 'integra-cu',  // identificador do projeto na tabela "projetos"
+  lembretes: false,       // lembretes por e-mail (só no modo de equipe): ligar só depois de gravar a chave do Brevo no servidor
   assistente: false,      // assistente de IA (só no modo de equipe): ligar só depois de gravar a chave no servidor
   urlRetorno: '',         // opcional; padrão: endereço atual (ex.: https://USUARIO.github.io/REPOSITORIO/)
 };

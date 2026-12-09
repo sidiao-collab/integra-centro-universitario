@@ -17,13 +17,14 @@ await db.exec(`
   create table auth.users (id uuid primary key, email text, encrypted_password text, raw_user_meta_data jsonb, updated_at timestamptz);
   create schema extensions; create function extensions.gen_salt(text) returns text language sql as $$ select 'sal' $$; create function extensions.crypt(text, text) returns text language sql as $$ select 'hash:' || md5($1 || $2) $$; -- dublês de pgcrypto só para o teste
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  create role authenticated nologin; create role anon nologin;
+  create role authenticated nologin; create role anon nologin; create role service_role nologin;
   grant usage on schema public, auth, extensions to authenticated, anon;
 `);
 await db.exec(sql('0001_esquema.sql'));
 await db.exec(sql('0002_regras.sql'));
 await db.exec(sql('0004_cadastro_convites.sql')); await db.exec(sql('0004_cadastro_convites.sql')); // idempotente
 await db.exec(sql('0005_assistente_ia.sql')); await db.exec(sql('0005_assistente_ia.sql')); // idempotente
+await db.exec(sql('0006_lembretes.sql')); await db.exec(sql('0006_lembretes.sql')); // idempotente
 await db.exec(`
   insert into auth.users (id, email) values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
@@ -223,4 +224,30 @@ test('SQL 11. assistente de IA: leitor e quem não é membro são recusados; lim
   await assert.rejects(rpc(U.odo, `select public.ia_reservar($1,'explicar','PLN-01')`, [P]), /NEGADO:LIMITE/);
   await rpc(U.enf, `select public.ia_reservar($1,'explicar','PLN-01')`, [P]); // o limite é por pessoa
   assert.ok(!JSON.stringify((await db.query(`select * from public.ia_usos`)).rows).match(/texto|resposta/i), 'nenhum conteúdo é guardado');
+});
+
+test('SQL 12. lembretes: cada pessoa liga e desliga o seu; só o papel de serviço lê e-mails e registra; no máximo um envio por dia; sem conteúdo', async () => {
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  assert.equal((await rpc(U.odo, `select public.lembretes_minha_pref($1) as v`, [P]))[0].v, true, 'padrão: ligado');
+  await assert.rejects(rpc('00000000-0000-4000-8000-0000000000a3', `select public.lembretes_minha_pref($1)`, [P]), /sem designação/);
+  await rpc(U.odo, `select public.lembretes_definir($1, false)`, [P]);
+  assert.equal((await rpc(U.odo, `select public.lembretes_minha_pref($1) as v`, [P]))[0].v, false);
+  assert.equal((await rpc(U.enf, `select public.lembretes_minha_pref($1) as v`, [P]))[0].v, true, 'a preferência é de cada um');
+  await assert.rejects(rpc(U.odo, `select * from public.lembretes_pref`), /permission denied/); await assert.rejects(rpc(U.odo, `select * from public.lembretes_log`), /permission denied/);
+  for (const q of [`select * from public.lembretes_destinatarios('${P}')`, `select public.lembretes_reservar('${P}', '${U.odo}', 'dia')`, `select public.lembretes_concluir(1, 1, true, null)`]) {
+    await assert.rejects(rpc(U.odo, q), /permission denied/, 'authenticated não executa: ' + q.slice(0, 40));
+    await assert.rejects(db.exec(`set role anon; ${q}`).finally(() => db.exec('reset role')), /permission denied/, 'anon não executa');
+  }
+  const dest = (await db.query(`select * from public.lembretes_destinatarios($1)`, [P])).rows.map(r => r.perfil_id);
+  assert.ok(!dest.includes('coord_odo') && dest.includes('coord_enf'), 'quem desligou não recebe; quem não mexeu recebe');
+  await rpc(U.odo, `select public.lembretes_definir($1, true)`, [P]);
+  assert.ok((await db.query(`select * from public.lembretes_destinatarios($1)`, [P])).rows.map(r => r.perfil_id).includes('coord_odo'));
+  await assert.rejects(db.query(`select public.lembretes_dados($1, 'historico')`, [P]), /Coleção não permitida/);
+  await assert.rejects(rpc(U.odo, `select public.lembretes_dados($1, 'cartoes')`, [P]), /permission denied/);
+  const id = (await db.query(`select public.lembretes_reservar($1, $2, 'dia') as id`, [P, U.odo])).rows[0].id;
+  assert.ok(id, 'primeira reserva do dia'); assert.equal((await db.query(`select public.lembretes_reservar($1, $2, 'dia') as id`, [P, U.odo])).rows[0].id, null, 'segunda no mesmo dia é recusada');
+  assert.ok((await db.query(`select public.lembretes_reservar($1, $2, 'semana') as id`, [P, U.odo])).rows[0].id, 'tipo diferente é outro envio');
+  await db.query(`select public.lembretes_concluir($1, 2, false, $2)`, [id, 'ErroBrevo 401 ' + 'x'.repeat(500)]);
+  const l = (await db.query(`select itens, ok, length(erro) as n from public.lembretes_log where id=$1`, [id])).rows[0]; assert.deepEqual({ ...l }, { itens: 2, ok: false, n: 200 });
+  assert.ok(!(await db.query(`select column_name from information_schema.columns where table_name='lembretes_log'`)).rows.some(r => /texto|html|assunto|corpo|email/i.test(r.column_name)), 'o registro não guarda o conteúdo nem o e-mail');
 });

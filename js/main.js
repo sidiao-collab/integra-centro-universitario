@@ -119,10 +119,12 @@ function render() {
 
 // ---------------------------------------------------------------- conta, "Mais" e busca
 function abrirConta() {
-  const p = app.perfil(), gestao = ['gestor', 'admin'].includes(p.papel);
+  const p = app.perfil(), gestao = ['gestor', 'admin'].includes(p.papel), lembretes = app.backend.modo === 'equipe' && app.backend.cfg?.lembretes === true;
   dialogo({ titulo: 'Conta', corpo: `<p>Você está como <strong>${esc(p.cargo)}</strong> (${esc(PAPEIS[p.papel])}).</p><div class="conta-info">${infoConta()}</div>
     ${gestao ? '<p class="nota">Seu perfil sempre vê a visão completa.</p>' : `<label class="f-check"><input type="checkbox" data-ac="visao-completa"${app.completa() ? ' checked' : ''}> Mostrar a visão completa (todas as telas)</label><p class="nota">A visão simples mostra só o que você precisa fazer. A completa é a mesma da Coordenação Acadêmica, em modo de consulta.</p>`}
+    ${lembretes ? '<label class="f-check"><input type="checkbox" data-ac="lembretes" disabled> Receber lembretes por e-mail</label><p class="nota">Um e-mail por dia útil, às 8h, só se houver algo que peça a sua atenção. O e-mail traz só o código e o título das suas tarefas.</p>' : ''}
     <p><a href="#/ajuda" data-fechar>Ajuda e glossário</a></p>` });
+  if (lembretes) app.backend.admin('lembretes_minha_pref').then(v => { const c = document.querySelector('dialog[open] [data-ac="lembretes"]'); if (c) { c.checked = v !== false; c.disabled = false; } }).catch(() => {});
 }
 function abrirMais() {
   const itens = app.completa() ? SECUNDARIAS.map(([id, desc]) => `<li><a class="btn${app.aba === id ? ' primario' : ''}" href="${app.link(id)}" data-fechar><strong>${esc(ROTULO[id])}</strong> <small>${esc(desc)}</small></a></li>`) : navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`);
@@ -160,6 +162,11 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   const el = e.target.closest('[data-ac]'); if (!el) return;
   if (el.dataset.ac === 'trocar-perfil') { app.backend.definirPerfil(el.value); app.store.sessao = await app.backend.usuario(); el.closest('dialog')?.querySelector('[data-fechar]')?.click(); render(); toast(`Atuando como ${app.cargo(el.value)} (demonstração).`); return; }
+  if (el.dataset.ac === 'lembretes') {
+    el.disabled = true; const ligado = el.checked;
+    app.backend.admin('lembretes_definir', { p_ativo: ligado }).then(() => toast(ligado ? 'Lembretes por e-mail ligados.' : 'Lembretes por e-mail desligados.', 'ok')).catch(e => { el.checked = !ligado; toast(e.message, 'erro'); }).finally(() => { el.disabled = false; });
+    return;
+  }
   if (el.dataset.ac === 'visao-completa') { memoria.set('integra-cu:completa', el.checked ? '1' : '0'); render(); toast(el.checked ? 'Visão completa ligada.' : 'Visão simples ligada.'); return; }
   if (el.dataset.ac === 'filtro') { app.filtrar({ [el.name]: el.type === 'checkbox' ? (el.checked ? 1 : '') : el.value }); return; }
   const fn = VISOES[app.aba].mudancas?.[el.dataset.ac] || Object.values(VISOES).map(v => v.mudancas?.[el.dataset.ac]).find(Boolean);
