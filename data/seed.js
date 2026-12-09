@@ -192,8 +192,8 @@ const ORIGEM = 'plano interno sugerido (ajustável)';
 const semRepetir = (l, ...fora) => [...new Set(l)].filter(x => !fora.includes(x));
 // Toda aprovação é da Direção Acadêmica. Exceção: cartão executado por ela mesma (executor e aprovador não são a mesma pessoa).
 const aprovadorDe = executor => (executor === 'dir_acad' ? 'dir_op' : 'dir_acad');
-const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: aprovadorDe(c.executor), consultados: semRepetir(c.consultados, c.executor, aprovadorDe(c.executor)), informados: semRepetir(c.informados, c.executor, aprovadorDe(c.executor)) }))({
-  id, titulo, fase: o.fase || 'planejar', arquivado: false, bloqueio: o.bloqueio || null,
+const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: aprovadorDe(c.executor), consultados: [], informados: semRepetir([...c.consultados, ...c.informados], c.executor, aprovadorDe(c.executor)) }))({
+  id, titulo, fase: o.fase || 'fazer', arquivado: false, bloqueio: o.bloqueio || null,
   tipo: o.tipo || 'acao', frente: o.frente || '', requisitos: o.requisitos || [], indicadores: o.indicadores || [], cursos: o.cursos || [],
   ambiente: o.ambiente || '', risco: o.risco || 'medio', prioridade: o.prioridade || 'media', critico: !!o.critico,
   executor: o.executor || 'dir_acad', aprovador: o.aprovador || 'dir_geral', consultados: o.consultados || [], informados: o.informados || [],

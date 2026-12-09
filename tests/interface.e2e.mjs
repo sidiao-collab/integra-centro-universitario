@@ -70,7 +70,6 @@ const ID = 'CUR-ODO-ACA';
 await caso('duas contas: Odontologia envia evidência; validador devolve; executor complementa; validador aprova', async () => {
   await A.goto(BASE + '#/kanban?curso=odo'); await B.goto(BASE + '#/kanban?curso=odo');
   await como(A, 'coord_odo'); await como(B, 'dir_acad');
-  await moverPeloMenu(A, ID, 'fazer'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'fazer', ID);
   await moverPeloMenu(A, ID, 'execucao'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', ID);
   await A.locator(`.cartao[data-id="${ID}"] .cartao-titulo`).click();
   await A.locator('dialog[open] button[data-ak="nova-ev"]').first().click();
@@ -155,9 +154,9 @@ await caso('edição concorrente: a segunda pessoa é avisada e nada é sobrescr
 await caso('movimentação por teclado (Shift+→ / Shift+←), com foco preservado', async () => {
   await A.goto(BASE + '#/kanban?tipo=pendencia'); await A.waitForSelector('.cartao');
   const c = A.locator('.cartao[data-id="PEN-TSB"]'); await c.focus();
-  await A.keyboard.press('Shift+ArrowRight'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'fazer');
+  await A.keyboard.press('Shift+ArrowRight'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'execucao');
   await A.waitForFunction(() => document.activeElement?.dataset?.id === 'PEN-TSB');
-  await A.keyboard.press('Shift+ArrowLeft'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'planejar');
+  await A.keyboard.press('Shift+ArrowLeft'); await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-TSB').fase === 'fazer');
   await A.locator('.cartao[data-id="PEN-TSB"]').focus(); await A.keyboard.press('Enter');
   await A.waitForSelector('dialog[open]'); assert.match(await A.locator('dialog[open] h2').first().innerText(), /PEN-TSB/);
   assert.ok(await A.evaluate(() => { const d = document.querySelector('dialog[open]'); return document.getElementById(d.getAttribute('aria-labelledby')) === document.activeElement; }), 'diálogo nomeado e com foco no título');
@@ -168,10 +167,10 @@ await caso('movimentação por teclado (Shift+→ / Shift+←), com foco preserv
 await caso('arrastar e soltar move o cartão uma etapa', async () => {
   await A.goto(BASE + '#/kanban?tipo=pendencia'); await A.waitForSelector('.cartao');
   await A.evaluate(() => scrollTo(0, 0));
-  const primeiro = A.locator('.coluna[data-fase="planejar"] .cartao').first(), id = await primeiro.getAttribute('data-id');
-  await primeiro.locator('.cid').dragTo(A.locator('.coluna[data-fase="fazer"] h3')); // origem e destino visíveis, sem rolagem no meio do gesto
-  await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'fazer', id);
-  await A.waitForSelector(`.coluna[data-fase="fazer"] .cartao[data-id="${id}"]`);
+  const primeiro = A.locator('.coluna[data-fase="fazer"] .cartao').first(), id = await primeiro.getAttribute('data-id');
+  await primeiro.locator('.cid').dragTo(A.locator('.coluna[data-fase="execucao"] h3')); // origem e destino visíveis, sem rolagem no meio do gesto
+  await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', id);
+  await A.waitForSelector(`.coluna[data-fase="execucao"] .cartao[data-id="${id}"]`);
 });
 
 await caso('celular (390 px): filtros funcionam, menu "Mover" disponível, sem rolagem horizontal da página', async () => {
@@ -254,7 +253,7 @@ await caso('visão simples: coordenação vê Hoje com ação recomendada; evid�
   await pg.goto(BASE); await pg.waitForSelector('.hoje-topo');                                  // a tela inicial é "Hoje"
   await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'coord_enf');
   await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_enf' && !document.querySelector('dialog[open]'));
-  assert.deepEqual(await pg.locator('.barra-inferior .bi').allInnerTexts(), ['Hoje', 'Meu curso', 'Evidências', 'Ajuda'], 'três a quatro destinos, sem "Mais"');
+  assert.deepEqual(await pg.locator('.barra-inferior .bi').allInnerTexts(), ['Hoje', 'Meu curso', 'Evidências'], 'três destinos, sem "Mais"');
   assert.equal(await pg.locator('.hoje-item').count(), 1); assert.match(await pg.locator('.hoje-item').innerText(), /CUR-ENF-ACA[\s\S]*Enviar evidência/);
   await pg.locator('.hoje-item button[data-a="nova-ev-cartao"]').tap();
   const f = pg.locator('dialog[open] form.formulario');
@@ -540,11 +539,11 @@ await caso('aplicativo instalável (PWA): manifesto e ícones válidos; service 
   assert.equal(m.display, 'standalone'); assert.equal(m.lang, 'pt-BR'); assert.equal(m.theme_color, '#011753'); assert.ok(m.icons.some(i => i.sizes === '192x192') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   for (const i of m.icons) assert.equal((await cx.request.get(new URL(i.src, new URL(href, pg.url())).href)).status(), 200, i.src);
   await pg.evaluate(() => navigator.serviceWorker.ready); await pg.reload(); await pg.waitForFunction(() => !!navigator.serviceWorker.controller); await pg.waitForSelector('.hoje-topo');
-  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v1')).keys()).map(r => new URL(r.url).pathname));
+  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v2')).keys()).map(r => new URL(r.url).pathname));
   assert.ok(guardados.some(p => p.endsWith('/index.html') || p.endsWith('/')) && guardados.some(p => p.endsWith('js/main.js')) && guardados.some(p => p.endsWith('offline.html')), 'o básico foi guardado');
   await cx.setOffline(true); await pg.reload(); await pg.waitForSelector('.hoje-topo'); assert.match(await pg.locator('#conteudo').innerText(), /Hoje|hoje|Próxim|Aguard|Nada/i, 'abre sem rede');
   await cx.setOffline(false);
-  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v1')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
+  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v2')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
   await cx.close();
 });
 
@@ -564,9 +563,14 @@ await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e c
   const rotulos = async seletor => (await pg.locator(seletor).allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
   assert.deepEqual(await rotulos('.abas > *'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
   await pg.locator('.abas button[data-a="mais"]').click(); const dl = pg.locator('dialog[open]');
-  assert.deepEqual((await dl.locator('.menu-mais strong').allInnerTexts()), ['Checklist', 'Elegibilidade', 'Eixos e indicadores', 'Cursos', 'Agenda e visita', 'Relatórios', 'Fontes e administração', 'Ajuda']);
-  await dl.getByRole('link', { name: /Elegibilidade/ }).click(); await pg.waitForFunction(() => location.hash.startsWith('#/elegibilidade'));
+  assert.deepEqual((await dl.locator('.menu-mais strong').allInnerTexts()), ['Indicadores', 'Regulatório', 'Agenda e visita', 'Administração']);
+  await dl.getByRole('link', { name: /Regulatório/ }).click(); await pg.waitForFunction(() => location.hash.startsWith('#/elegibilidade'));
   await pg.waitForSelector('.abas button[data-a="mais"].ativa', { timeout: 5000 }); // Mais fica marcado dentro de uma tela de apoio
+  assert.deepEqual(await pg.locator('.subabas .subaba').allInnerTexts(), ['Requisitos e docentes', 'Cursos'], 'o regulatório reúne requisitos e cursos');
+  await pg.goto(BASE + '#/relatorios'); await pg.waitForSelector('.subabas');
+  assert.deepEqual(await pg.locator('.subabas .subaba').allInnerTexts(), ['Resumo', 'Checklist', 'Relatórios'], 'o painel reúne resumo, checklist e relatórios');
+  assert.ok(await pg.locator('.abas a.ativa', { hasText: 'Painel' }).count(), 'Painel fica marcado dentro do checklist e dos relatórios');
+  assert.equal(await pg.locator('.topo-botoes a[href="#/ajuda"]').count(), 1, 'a ajuda é o "?" do topo');
   await pg.setViewportSize({ width: 390, height: 800 }); assert.deepEqual(await rotulos('.barra-inferior .bi'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
   await pg.screenshot({ path: join(SAIDA, 'celular-menu-gestao.png') }); await cx.close();
 });
@@ -575,13 +579,13 @@ await caso('tarefas em foco: começa só com o que pede atenção; "Ver todas" e
   const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'dir_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'dir_acad');
   const total = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado).length);
-  const foco = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && (c.critico || c.fase !== 'planejar' || c.bloqueio || c.evidencias.length)).length);
+  const foco = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && (c.critico || c.fase !== 'fazer' || c.bloqueio || c.evidencias.length)).length);
   assert.ok(foco > 0 && foco < total, `foco ${foco} de ${total}`);
   await pg.goto(BASE + '#/kanban'); await pg.waitForSelector('.quadro');
   assert.match(await pg.locator('h2:has-text("Tarefas em foco")').innerText(), new RegExp(`${foco} de ${total}`));
-  assert.equal(await pg.locator('.coluna[data-fase="planejar"] .cont').first().innerText(), String(foco - await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && c.fase !== 'planejar').length)));
+  assert.equal(await pg.locator('.coluna[data-fase="fazer"] .cont').first().innerText(), String(foco - await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && c.fase !== 'fazer').length)));
   await pg.getByRole('link', { name: /Ver todas/ }).click(); await pg.waitForSelector('h2:has-text("Tarefas") small:has-text("cartões")');
-  assert.equal(await pg.locator('.coluna[data-fase="planejar"] .cont').first().innerText(), String(total));
+  assert.equal(await pg.locator('.coluna[data-fase="fazer"] .cont').first().innerText(), String(total));
   await pg.getByRole('link', { name: 'Voltar ao foco' }).click(); await pg.waitForSelector('h2:has-text("Tarefas em foco")');
   await pg.goto(BASE + '#/kanban?q=PLN-1'); await pg.waitForSelector('.quadro'); assert.equal(await pg.locator('h2:has-text("em foco")').count(), 0, 'com filtro, sem foco');
   await cx.close();

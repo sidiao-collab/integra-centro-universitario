@@ -2,9 +2,11 @@
 // (supabase/migrations/0002_regras.sql); aqui servem à interface e ao modo demonstrativo local.
 
 export const FASES = [
-  ['planejar', 'A planejar'], ['fazer', 'A fazer'], ['execucao', 'Em execução'], ['validacao', 'Em validação'], ['concluido', 'Concluído'],
+  ['fazer', 'A fazer'], ['execucao', 'Em execução'], ['validacao', 'Em validação'], ['concluido', 'Concluído'],
 ];
 export const ROTULO_FASE = Object.fromEntries(FASES);
+/** Aprovador padrão: a Direção Acadêmica; quando ela mesma executa, a Direção de Operações. */
+export const aprovadorPadrao = executor => (executor === 'dir_acad' ? 'dir_op' : 'dir_acad');
 const ORDEM = FASES.map(f => f[0]);
 
 export const PAPEIS = { admin: 'Administrador institucional', gestor: 'Gestor acadêmico / PI', validador: 'Validador', executor: 'Executor', leitor: 'Leitor' };

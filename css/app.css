@@ -32,6 +32,9 @@ code { background: #eceae4; padding: .05rem .3rem; border-radius: 3px; font-size
 .abas { display: flex; gap: .15rem; overflow-x: auto; padding: 0 .5rem; scrollbar-width: thin; }
 .topo { display: contents; } .topo-linha { background: #fff; color: var(--marca-1); border-bottom: 1px solid var(--marca-1-linha); }
 .aba { color: #e3e8f5; text-decoration: none; padding: .55rem .7rem; white-space: nowrap; font-size: .93rem; border-bottom: 3px solid transparent; }
+.subabas { display: flex; gap: .3rem; flex-wrap: wrap; margin: 0 0 .7rem; }
+.subaba { padding: .4rem .8rem; border-radius: 999px; border: 1px solid var(--marca-1); color: var(--marca-1); text-decoration: none; font-size: .9rem; background: #fff; }
+.subaba.ativa { background: var(--marca-1); color: #fff; font-weight: 600; }
 .aba:hover { background: rgba(255, 255, 255, .1); } .aba.ativa { border-bottom-color: #fff; color: #fff; font-weight: 600; }
 .aba.minhas { margin-left: auto; border-left: 1px solid rgba(255, 255, 255, .3); }
 

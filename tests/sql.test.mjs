@@ -64,7 +64,7 @@ test('SQL 2. RLS: quem não é membro não lê; ninguém escreve direto nas tabe
 
 test('SQL 3. duas contas: envio, devolução com justificativa, complementação e aprovação; histórico protegido', async () => {
   const ID = 'CUR-ODO-ACA';
-  await mover(U.odo, ID, 'fazer'); await mover(U.odo, ID, 'execucao');
+  await mover(U.odo, ID, 'execucao');
   const c = await ler(U.odo, 'cartoes', ID);
   const ev = { id: 'EV-0001', titulo: 'Relatório agregado fictício', classificacao: 'restrito', responsavel: 'coord_odo', situacao: 'enviada', indicadores: ['3.5'], cursos: ['odo'] };
   await lote(U.odo, [op('evidencias', ev, 0, 'envio de evidência'), op('cartoes', { ...c.dados, evidencias: ['EV-0001'], fase: 'validacao' }, c.versao, 'envio à validação')]);
@@ -83,7 +83,7 @@ test('SQL 3. duas contas: envio, devolução com justificativa, complementação
   assert.equal((await ler(U.odo, 'cartoes', ID)).dados.fase, 'concluido');
   for (const u of [U.odo, U.acad]) {
     const h = (await como(u, () => db.query(`select perfil_id, acao, detalhe from public.historico where projeto=$1 and col='cartoes' and alvo=$2 order by seq`, [P, ID]))).rows;
-    assert.equal(h.length, 7, 'carga inicial + 6 mudanças'); assert.ok(h.some(x => /período de supervisão/.test(x.detalhe))); assert.deepEqual([...new Set(h.map(x => x.perfil_id))].sort(), ['admin_inst', 'coord_odo', 'dir_acad']);
+    assert.equal(h.length, 6, 'carga inicial + 5 mudanças'); assert.ok(h.some(x => /período de supervisão/.test(x.detalhe))); assert.deepEqual([...new Set(h.map(x => x.perfil_id))].sort(), ['admin_inst', 'coord_odo', 'dir_acad']);
   }
   assert.equal((await ler(U.acad, 'indicadores', '3.5')).dados.nota, null, 'concluir não atribui nota');
 });
@@ -330,7 +330,7 @@ test('SQL 15. 0009: o cargo Direção de Operações nasce como validador de esc
 });
 
 test('SQL 16. 0010: todo aprovador passa a ser a Direção Acadêmica, menos nos cartões que ela mesma executa; idempotente; sem avisos', async () => {
-  const mk = (id, o) => ({ id, titulo: id, fase: 'planejar', executor: 'cpa', aprovador: 'pi', consultados: ['dir_acad', 'juridico'], informados: ['dir_acad'], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, ...o });
+  const mk = (id, o) => ({ id, titulo: id, fase: 'fazer', executor: 'cpa', aprovador: 'pi', consultados: ['dir_acad', 'juridico'], informados: ['dir_acad'], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, ...o });
   await db.exec('delete from public.avisos_fila');
   for (const o of [mk('AP-1', {}), mk('AP-2', { executor: 'dir_acad', aprovador: 'dir_geral' }), mk('AP-3', { aprovador: 'dir_acad' })]) await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'cartoes', $2, $3::jsonb)`, [P, o.id, JSON.stringify(o)]);
   await db.exec(sql('0010_aprovacao_na_dir_acad.sql'));
@@ -359,4 +359,31 @@ test('SQL 18. 0012: a Equipe de educação digital passa a Equipe multidisciplin
   await db.exec(sql('0012_equipe_multidisciplinar.sql')); await db.exec(sql('0012_equipe_multidisciplinar.sql'));
   const r = (await db.query(`select dados, versao from public.registros where col='perfis' and id='ead'`)).rows[0];
   assert.deepEqual([r.dados.cargo, r.dados.papel], ['Equipe multidisciplinar', 'executor']);
+});
+
+test('SQL 19. 0013: "A planejar" vira "A fazer" e consultados se unem a informados; idempotente e sem gerar aviso', async () => {
+  await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'cartoes', 'ZZ-013', '{"id":"ZZ-013","fase":"planejar","executor":"pi","aprovador":"dir_acad","consultados":["cpa","dir_acad"],"informados":["juridico","cpa"]}'::jsonb)`, [P]);
+  const fila = async () => (await db.query(`select count(*)::int n from public.avisos_fila`)).rows[0].n, antes = await fila();
+  await db.exec(sql('0013_etapas_e_acompanhantes.sql'));
+  const ver = (await db.query(`select versao from public.registros where col='cartoes' and id='ZZ-013'`)).rows[0].versao;
+  await db.exec(sql('0013_etapas_e_acompanhantes.sql'));
+  const r = (await db.query(`select dados, versao from public.registros where col='cartoes' and id='ZZ-013'`)).rows[0];
+  assert.deepEqual([r.dados.fase, r.dados.consultados, r.dados.informados], ['fazer', [], ['cpa', 'juridico']]);
+  assert.equal(r.versao, ver, 'a segunda execução não muda nada');
+  assert.equal(await fila(), antes, 'a migração não gera aviso por e-mail');
+  const sobra = (await db.query(`select count(*)::int n from public.registros where col='cartoes' and (dados->>'fase' = 'planejar' or jsonb_array_length(coalesce(dados->'consultados','[]'::jsonb)) > 0)`)).rows[0].n;
+  assert.equal(sobra, 0);
+});
+
+test('SQL 20. 0014: contador de uso das telas só conta (sem quem), ignora nome inválido e o resumo é de quem gere', async () => {
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  await db.exec(sql('0014_uso_das_telas.sql')); await db.exec(sql('0014_uso_das_telas.sql')); // idempotente
+  for (const t of ['hoje', 'hoje', 'kanban', 'Hoje!', 'x', 'umnomemuitomuitolongoparaser']) await rpc(U.odo, `select public.uso_registrar($1, $2)`, [P, t]);
+  await rpc('00000000-0000-4000-8000-0000000000a3', `select public.uso_registrar($1, 'hoje')`, [P]); // sem designação: ignora
+  const r = await rpc(U.acad, `select * from public.uso_resumo($1, 14)`, [P]);
+  assert.deepEqual(r.map(x => [x.r_tela, Number(x.r_aberturas), x.r_papeis]), [['hoje', 2, 'executor'], ['kanban', 1, 'executor']]);
+  await assert.rejects(rpc(U.odo, `select * from public.uso_resumo($1, 14)`, [P]), /só do administrador e do gestor/);
+  await assert.rejects(como(U.odo, () => db.query('select * from public.uso_telas')), /permission denied/);
+  const cols = (await db.query(`select column_name from information_schema.columns where table_name = 'uso_telas' order by 1`)).rows.map(x => x.column_name);
+  assert.deepEqual(cols, ['aberturas', 'dia', 'papel', 'projeto', 'tela'], 'nenhuma coluna identifica a pessoa');
 });

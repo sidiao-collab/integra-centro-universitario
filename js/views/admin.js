@@ -78,9 +78,26 @@ function secConfig(app) {
 export function render(app) {
   const nav = [['fontes', 'Fontes'], ['cobertura', 'Cobertura do catálogo'], ['metas', 'Metas do PDI'], ['perfis', 'Perfis'], ['config', 'Regras'], ['dependencias', 'Dependências']];
   return `<nav class="subnav so-tela" aria-label="Seções">${nav.map(([id, r]) => `<a href="#${id}" data-a="rolar" data-alvo="${id}">${r}</a>`).join('')}</nav>
-    ${secFontes(app)}${secCobertura(app)}${secMetas(app)}${secPerfis(app)}${secConfig(app)}`;
+    ${secFontes(app)}${secCobertura(app)}${secMetas(app)}${secPerfis(app)}${secConfig(app)}${secUso(app)}`;
+}
+const TELAS = { hoje: 'Hoje', painel: 'Painel (resumo)', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos', indicadores: 'Indicadores', kanban: 'Tarefas', evidencias: 'Evidências', agenda: 'Agenda e visita', admin: 'Administração', ajuda: 'Ajuda' };
+/** Uso das telas nos últimos 14 dias: só contagem, para decidir o que cortar. */
+function secUso(app) {
+  if (app.backend.modo !== 'equipe' || !['admin', 'gestor'].includes(app.perfil().papel)) return '';
+  return `<section class="painel" id="uso"><h2>Uso das telas (últimos 14 dias)</h2>
+    <p class="nota">Conta quantas vezes cada tela foi aberta e por qual papel. Não registra quem abriu nem o que foi digitado. Serve para decidir o que simplificar: tela que ninguém abre pode sair.</p>
+    <div id="uso-res" aria-live="polite"><p class="nota">Carregando…</p></div></section>`;
+}
+async function usoTelas(app, main) {
+  const alvo = $('#uso-res', main); if (!alvo) return;
+  try {
+    const l = await app.backend.admin('uso_resumo', { p_dias: 14 }), vistas = new Set(l.map(x => x.r_tela));
+    const sem = Object.keys(TELAS).filter(t => !vistas.has(t));
+    alvo.innerHTML = l.length ? `<div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>Tela</th><th>Aberturas</th><th>Dias com uso</th><th>Papéis</th></tr></thead><tbody>${l.map(x => `<tr><th scope="row">${esc(TELAS[x.r_tela] || x.r_tela)}</th><td>${x.r_aberturas}</td><td>${x.r_dias}</td><td>${esc(x.r_papeis)}</td></tr>`).join('')}</tbody></table></div>${sem.length ? `<p class="nota">Sem nenhuma abertura no período: ${sem.map(t => esc(TELAS[t])).join(', ')}.</p>` : ''}` : '<p class="nota">Ainda sem aberturas registradas. Os números começam a aparecer conforme a equipe usa o sistema.</p>';
+  } catch (e) { alvo.innerHTML = `<p class="nota">Não foi possível carregar: ${esc(e.message)}</p>`; }
 }
 export function depois(app, main) {
+  usoTelas(app, main);
   const alvo = app.params.f || app.params.sec; if (alvo) requestAnimationFrame(() => document.getElementById(alvo)?.scrollIntoView({ block: 'start' }));
   if ($('#acessos', main)) acessos(app, main);
   $('#f-senha-adm', main)?.addEventListener('submit', async e => {

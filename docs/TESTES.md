@@ -181,3 +181,9 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 | Leitores de tela (NVDA, VoiceOver, TalkBack) e navegadores Safari/Firefox | Verificado apenas em Chrome, com teclado e medição automática de contraste | Roteiro manual de 15 minutos nas telas Painel, Kanban e cartão |
 | Papel impresso | Verificado o PDF em A4, não a impressão física | Imprimir o relatório executivo |
 | Carga com muitos usuários simultâneos | Fora do alcance desta entrega | Observar no primeiro mês de uso |
+
+## Simplificação de 09/12/2026 (menu, etapas, acompanhantes, contador de uso)
+
+- **Exercitado (automático):** lógica 50, SQL 20 (inclui 0013 idempotente e sem aviso por e-mail; 0014 com contagem, nome inválido ignorado, resumo restrito e tabela ilegível pela API), interface 27 de 27 (menu com cinco destinos, abas do Painel e do Regulatório, "?" de ajuda, quatro etapas, arrastar e teclado).
+- **Aplicado no banco real:** 0013 (135 tarefas de "A planejar" para "A fazer"; 101 tarefas tiveram consultados unidos aos acompanhantes; nenhum aviso gerado) e 0014 (privilégios conferidos: anon e authenticated não leem `uso_telas`; só authenticated registra).
+- **Não exercitado:** o contador com uma pessoa real navegando (só a função no banco de ensaio) e o resumo na tela de Administração com dados. Os números aparecem conforme a equipe usa.

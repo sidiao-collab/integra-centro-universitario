@@ -6,6 +6,12 @@ export const COLECOES = ['perfis', 'fontes', 'requisitos', 'cursos', 'metas', 'c
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 export const agoraISO = () => new Date().toISOString();
 
+/** Dados gravados antes de 09/12/2026: a etapa "A planejar" virou "A fazer" e "consultados" foi unido a "informados" (migração 0013). */
+export const aoModelo = (col, r) => {
+  if (col !== 'cartoes' || !(r.fase === 'planejar' || (r.consultados || []).length)) return r;
+  return { ...r, fase: r.fase === 'planejar' ? 'fazer' : r.fase, informados: [...new Set([...(r.informados || []), ...(r.consultados || [])])], consultados: [] };
+};
+
 export class ErroConflito extends Error {
   constructor(col, id, atual) { super(`Conflito de edição em ${col}/${id}`); this.conflito = { col, id, atual }; }
 }
@@ -19,7 +25,7 @@ export class Store {
     this.b.assinar(async () => { try { this.aplicar(await this.b.carregar()); this.emitir('remoto'); } catch (e) { console.warn('[integra] falha ao atualizar', e); } });
   }
   aplicar(s) {
-    for (const col of COLECOES) this.dados[col] = new Map((s[col] || []).map(r => [r.id, r]));
+    for (const col of COLECOES) this.dados[col] = new Map((s[col] || []).map(r => [r.id, aoModelo(col, r)]));
     this.historico = s.historico || [];
   }
   vazio() { return COLECOES.every(c => this.dados[c].size === 0); }

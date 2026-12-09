@@ -160,7 +160,7 @@ test('5. Odontologia envia, validador devolve com justificativa, executor comple
   let odo = await sessao('coord_odo');
   const ID = 'CUR-ODO-ACA';
   assert.equal(odo.get('cartoes', ID).aprovador, 'dir_acad');
-  await mov(odo, ID, 'fazer'); await mov(odo, ID, 'execucao');
+  await mov(odo, ID, 'execucao');
   const ev = { id: 'EV-0001', v: 0, titulo: 'Relatório agregado fictício da clínica', origem: 'teste', periodo: '2026/2', versao: '1', classificacao: 'restrito', responsavel: 'coord_odo', situacao: 'enviada', indicadores: ['3.5'], requisitos: [], cursos: ['odo'], autorizados: [] };
   await odo.gravar([{ col: 'evidencias', rec: ev, acao: 'envio de evidência' }, { col: 'cartoes', rec: { ...odo.get('cartoes', ID), evidencias: ['EV-0001'] }, acao: 'evidência vinculada' }]);
   await mov(odo, ID, 'validacao');
@@ -223,9 +223,9 @@ test('5c. entrega crítica: executor e validador distintos (regra configurável)
   assert.match(validarMovimento(c, 'concluido', p('pi'), { segregacaoCriticos: true }, { aceiteVerificado: true }).erro, /distintas/);
   assert.equal(validarMovimento(c, 'concluido', p('pi'), { segregacaoCriticos: false }, { aceiteVerificado: true }).ok, true);
   assert.equal(podeGravar(p('pi'), 'cartoes', c, { ...c, fase: 'concluido' }, { segregacaoCriticos: true }).ok, false, 'a gravação direta também é negada');
-  const plan = { ...c, fase: 'planejar', critico: false, executor: 'coord_odo', aprovador: 'dir_acad' };
+  const plan = { ...c, fase: 'fazer', critico: false, executor: 'coord_odo', aprovador: 'dir_acad' };
   assert.match(validarMovimento(plan, 'concluido', p('dir_acad'), {}, { aceiteVerificado: true }).erro, /Em validação/);
-  assert.match(validarMovimento(plan, 'execucao', p('coord_odo'), {}).erro, /uma etapa/);
+  assert.match(validarMovimento(plan, 'validacao', p('coord_odo'), {}).erro, /Em execução/);
   assert.match(validarMovimento({ ...plan, fase: 'execucao', bloqueio: { motivo: 'x' } }, 'validacao', p('coord_odo'), {}).erro, /bloqueado/i);
   assert.deepEqual(destinosPossiveis(plan, p('rep_discente'), {}), []);
   for (const k of CARTOES.filter(x => x.critico)) assert.notEqual(k.executor, k.aprovador, `${k.id}: crítico com executor ≠ aprovador`);
@@ -331,7 +331,7 @@ test('9b. automações de fluxo: iniciam e enviam, nunca concluem nem dão nota'
   for (const r of [R.autoAposEvidencia(c), R.autoAposSubtarefas(pronto)]) { assert.ok(['execucao', 'validacao'].includes(r.fase)); assert.deepEqual(Object.keys(r).sort(), ['fase', 'motivo']); }
   // o executor pode gravar essas mudanças pelas mesmas regras de autorização
   const base2 = { ...pronto, executor: 'coord_odo', cursos: ['odo'], consultados: [], informados: [], critico: false, arquivado: false, requisitos: [], indicadores: [], decisoes: [] };
-  assert.equal(podeGravar(perfilDe('coord_odo'), 'cartoes', { ...base2, fase: 'planejar' }, { ...base2, fase: 'execucao' }).ok, true);
+  assert.equal(podeGravar(perfilDe('coord_odo'), 'cartoes', { ...base2, fase: 'fazer' }, { ...base2, fase: 'execucao' }).ok, true);
   assert.equal(podeGravar(perfilDe('coord_odo'), 'cartoes', base2, { ...base2, fase: 'validacao' }).ok, true);
   assert.equal(podeGravar(perfilDe('coord_odo'), 'cartoes', { ...base2, fase: 'validacao' }, { ...base2, fase: 'concluido' }).ok, false);
 });

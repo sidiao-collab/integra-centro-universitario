@@ -1,7 +1,7 @@
-// Kanban colaborativo: A planejar → A fazer → Em execução → Em validação → Concluído.
+// Kanban colaborativo: A fazer → Em execução → Em validação → Concluído.
 // Movimentação por arrastar, por teclado (Shift+← / Shift+→) ou pelo menu "Mover" (celular).
 import { esc, chip, chipEv, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, $, AVISO_EMAIL } from '../ui.js';
-import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor, podeAprovar } from '../logic/fluxo.js';
+import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor, podeAprovar, aprovadorPadrao } from '../logic/fluxo.js';
 import { agoraISO } from '../store.js';
 import { novaEvidencia } from './evidencias.js';
 import { autoAposSubtarefas, faltaParaValidacao, acaoDoExecutor } from '../logic/recomendacoes.js';
@@ -9,11 +9,11 @@ import { botaoAcao, termo, blocoExemplos } from './comum.js';
 
 const RISCO = { alto: '▲ risco alto', medio: '■ risco médio', baixo: '▼ risco baixo' };
 const LIMITE_COLUNA = 12; // as mais prioritárias primeiro; o restante sob demanda
-const VAZIO = { planejar: 'Nada a planejar neste filtro.', fazer: 'Nada na fila. Tarefas com evidência enviada pulam direto para "Em execução".', execucao: 'Nada em execução. Enviar a primeira evidência inicia a tarefa.', validacao: 'Nada aguardando aprovação.', concluido: 'Nenhuma entrega aprovada ainda.' };
+const VAZIO = { fazer: 'Nada na fila. Tarefas com evidência enviada pulam direto para "Em execução".', execucao: 'Nada em execução. Enviar a primeira evidência inicia a tarefa.', validacao: 'Nada aguardando aprovação.', concluido: 'Nenhuma entrega aprovada ainda.' };
 const TIPOS = { acao: 'Ação', indicador: 'Indicador', curso_regulatorio: 'Curso · regulatório', curso_academico: 'Curso · acadêmico', frente: 'Frente', requisito: 'Requisito', planilha: 'Planilha da visita', prioritario: 'Prioritário', pendencia: 'Depende da instituição' };
 
 /** "Em foco": o que pede atenção agora. As demais tarefas são o plano de trabalho e aparecem em "Ver todas". */
-export const emFoco = c => !!c.critico || c.fase !== 'planejar' || !!c.bloqueio || c.evidencias.length > 0;
+export const emFoco = c => !!c.critico || c.fase !== 'fazer' || !!c.bloqueio || c.evidencias.length > 0;
 
 export function filtrarCartoes(app, f = app.params) {
   const hoje = hojeISO(), eu = app.perfil()?.id;
@@ -144,15 +144,14 @@ export async function mover(app, id, destino, focar = false) {
 // ---------------------------------------------------------------- formulário do cartão
 function camposCartao(app) {
   const perfis = app.opcoesPerfis();
-  const ESS = new Set(['titulo', 'descricao', 'executor', 'aprovador', 'prioridade', 'prazoInterno', 'produto', 'aceite']);
+  const ESS = new Set(['titulo', 'descricao', 'executor', 'prioridade', 'prazoInterno', 'produto', 'aceite']);
   return [
     { n: 'titulo', r: 'O que precisa ser feito', t: 'text', req: true, max: 300 }, { n: 'descricao', r: 'Descrição', t: 'area' },
-    { n: 'tipo', r: 'Tipo', t: 'select', o: Object.entries(TIPOS) }, { n: 'ambiente', r: 'Ambiente (clínica, laboratório, AVA…)', t: 'text' },
-    { n: 'prioridade', r: 'Prioridade', t: 'select', o: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']] }, { n: 'risco', r: 'Risco', t: 'select', o: [['alto', 'Alto'], ['medio', 'Médio'], ['baixo', 'Baixo']] },
+    { n: 'prioridade', r: 'Prioridade', t: 'select', o: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']] },
     { n: 'critico', r: 'Entrega crítica (quem faz e quem aprova devem ser pessoas diferentes)', t: 'check' }, { n: 'decisaoDirecao', r: 'Depende de decisão da Direção', t: 'check' },
     { t: 'titulo', r: 'Quem participa' },
-    { n: 'executor', r: 'Quem faz', t: 'select', o: perfis }, { n: 'aprovador', r: 'Quem aprova', t: 'select', o: perfis },
-    { n: 'consultados', r: 'Quem é consultado', t: 'multi', o: perfis }, { n: 'informados', r: 'Quem é informado', t: 'multi', o: perfis, ajuda: 'Autoridades externas entram como interlocutores na descrição, sem tarefa atribuída.' },
+    { n: 'executor', r: 'Quem faz', t: 'select', o: perfis }, { n: 'aprovador', r: 'Quem aprova (a Direção Acadêmica, se não mudar)', t: 'select', o: perfis },
+    { n: 'informados', r: 'Quem acompanha', t: 'multi', o: perfis, ajuda: 'Recebe os avisos e pode comentar. Autoridades externas entram como interlocutores na descrição, sem tarefa atribuída.' },
     { t: 'titulo', r: 'Vínculos' },
     { n: 'requisitos', r: 'Requisitos de elegibilidade', t: 'multi', o: app.opcoesRequisitos() }, { n: 'indicadores', r: 'Indicadores', t: 'multi', o: app.opcoesIndicadores() }, { n: 'cursos', r: 'Cursos', t: 'multi', o: app.opcoesCursos() },
     { n: 'dependencias', r: 'Depende dos cartões', t: 'multi', o: app.store.lista('cartoes').map(c => [c.id, c.id + ' ' + c.titulo.slice(0, 50)]) },
@@ -169,8 +168,10 @@ function novoId(app) {
 
 function editarCartao(app, c, aoSalvar) {
   const novo = !c, campos = camposCartao(app);
-  const base = c || { fase: 'planejar', tipo: 'acao', prioridade: 'media', risco: 'medio', executor: app.perfil().id, aprovador: 'dir_acad', consultados: [], informados: [], requisitos: [], indicadores: [], cursos: [], dependencias: [], origemPrazo: 'definido pela Coordenação Acadêmica' };
-  dialogoForm({ titulo: novo ? 'Novo cartão' : `${c.id} · editar`, campos, valores: base, largo: true, enviar: novo ? 'Criar cartão' : 'Gravar alterações', async aoEnviar(v) {
+  const base = c || { fase: 'fazer', tipo: 'acao', prioridade: 'media', risco: 'medio', executor: app.perfil().id, aprovador: aprovadorPadrao(app.perfil().id), consultados: [], informados: [], requisitos: [], indicadores: [], cursos: [], dependencias: [], origemPrazo: 'definido pela Coordenação Acadêmica' };
+  dialogoForm({ titulo: novo ? 'Novo cartão' : `${c.id} · editar`, campos, valores: base, largo: true, enviar: novo ? 'Criar cartão' : 'Gravar alterações', async aoEnviar(v0) {
+    const ref = novo ? base : app.store.get('cartoes', c.id), v = { ...v0 };
+    if (ref && v.executor !== ref.executor && v.aprovador === ref.aprovador) v.aprovador = aprovadorPadrao(v.executor); // trocou quem faz e não mexeu em quem aprova: vale a regra padrão
     if (v.critico && v.executor === v.aprovador && app.store.cfg('meta').regras.segregacaoCriticos !== false) throw new Error('Entrega crítica: escolha aprovador diferente do executor.');
     const atual = novo ? null : app.store.get('cartoes', c.id);
     const rec = novo ? { id: novoId(app), v: 0, arquivado: false, bloqueio: null, subtarefas: [], comentarios: [], decisoes: [], evidencias: [], etapa: 4, frente: '', ...base, ...v } : { ...atual, ...v, v: c.v };
@@ -210,7 +211,7 @@ export function abrirCartao(app, id) {
     <details class="mais"><summary>Mais detalhes (vínculos, decisões, comentários${c.comentarios.length ? ': ' + c.comentarios.length : ''})</summary>
     <p class="meta">${chip(TIPOS[c.tipo] || c.tipo)} ${chip(RISCO[c.risco], 'risco-' + c.risco)} ${chip('prioridade ' + c.prioridade)} ${c.decisaoDirecao ? chip('decisão da Direção', '') : ''}</p>
     <dl class="ficha">
-      <dt>Consultados</dt><dd>${c.consultados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd><dt>Informados</dt><dd>${c.informados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd>
+      <dt>Acompanham</dt><dd>${[...new Set([...c.consultados, ...c.informados])].map(x => app.pessoa(x)).join(' · ') || '—'}</dd>
       <dt>Prazo interno</dt><dd>${fmtData(c.prazoInterno)} <small>(${esc(c.origemPrazo || 'sem origem')})</small></dd><dt>Prazo oficial</dt><dd>${fmtData(c.prazoOficial)}</dd>
       <dt>Requisitos</dt><dd>${c.requisitos.map(r => `<a href="${app.link('elegibilidade', { req: r })}" data-fechar>${r}</a>`).join(' · ') || '—'}</dd>
       <dt>Indicadores</dt><dd>${c.indicadores.map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>

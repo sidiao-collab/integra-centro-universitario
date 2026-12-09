@@ -68,18 +68,25 @@ function lerHash() {
   app.params = Object.fromEntries(new URLSearchParams(q));
 }
 
-/** Telas de apoio da visão completa: ficam atrás de "Mais" para o menu da gestão ter só cinco destinos. */
-const SECUNDARIAS = [['checklist', 'Progresso geral do projeto'], ['elegibilidade', 'Requisitos legais e corpo docente'], ['indicadores', 'Os 50 indicadores do instrumento'], ['cursos', 'Cursos e conferência regulatória'], ['agenda', 'Processo, marcos e visita'], ['relatorios', 'Relatórios e exportações'], ['admin', 'Fontes, perfis e convites'], ['ajuda', 'Passo a passo e glossário']];
+/** Telas irmãs ficam num só destino do menu, com abas dentro dele: Painel (resumo, checklist, relatórios) e Regulatório (requisitos e cursos). */
+const GRUPOS = { painel: ['painel', 'checklist', 'relatorios'], regulatorio: ['elegibilidade', 'cursos'] };
+const SUBROTULO = { painel: 'Resumo', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos' };
+const grupoDe = aba => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba)) || '';
+/** Telas de apoio da visão completa: ficam atrás de "Mais" para o menu da gestão ter só cinco destinos. A Ajuda é o "?" do topo. */
+const SECUNDARIAS = [['indicadores', 'Indicadores', 'Os 50 indicadores do instrumento'], ['elegibilidade', 'Regulatório', 'Requisitos legais, corpo docente e cursos'], ['agenda', 'Agenda e visita', 'Processo, marcos e visita'], ['admin', 'Administração', 'Fontes, perfis e convites']];
+const secundariasDe = p => SECUNDARIAS.filter(([id]) => id !== 'admin' || ['admin', 'gestor'].includes(p?.papel));
+const noMais = aba => SECUNDARIAS.some(([id]) => id === aba) || grupoDe(aba) === 'regulatorio';
 
 /** Navegação por nível: quem só entrega vê três itens; a gestão vê cinco (Hoje, Painel, Tarefas, Evidências, Mais). */
 function navegacao() {
   const p = app.perfil(), item = (aba, rotulo = ROTULO[aba], params = {}, ativa = app.aba === aba) => ({ aba, rotulo, href: app.link(aba, params), ativa });
-  if (app.completa()) return [item('hoje'), item('painel'), item('kanban', 'Tarefas', ['gestor', 'validador', 'executor'].includes(p.papel) ? { meu: 1 } : {}), item('evidencias'), { aba: 'mais', rotulo: 'Mais', botao: true, ativa: SECUNDARIAS.some(([id]) => id === app.aba) }]; // Tarefas abre nas minhas; "todas" fica a um toque
-  if (p.papel === 'validador') return [item('hoje'), item('painel'), item('checklist'), item('kanban', 'Validar', { fase: 'validacao', meu: 1 }), item('ajuda')];
-  if (p.papel === 'leitor') return [item('hoje'), item('painel'), item('ajuda')];
+  const painel = item('painel', 'Painel', {}, grupoDe(app.aba) === 'painel');
+  if (app.completa()) return [item('hoje'), painel, item('kanban', 'Tarefas', ['gestor', 'validador', 'executor'].includes(p.papel) ? { meu: 1 } : {}), item('evidencias'), { aba: 'mais', rotulo: 'Mais', botao: true, ativa: noMais(app.aba) }]; // Tarefas abre nas minhas; "todas" fica a um toque
+  if (p.papel === 'validador') return [item('hoje'), painel, item('kanban', 'Validar', { fase: 'validacao', meu: 1 })];
+  if (p.papel === 'leitor') return [item('hoje'), painel];
   const meus = (p.cursos || []).filter(c => c !== '*');
   const meio = meus.length === 1 ? item('cursos', 'Meu curso', { c: meus[0] }) : meus.length > 1 ? item('cursos', 'Meus cursos') : item('kanban', 'Minhas entregas', { meu: 1 });
-  return [item('hoje'), meio, item('evidencias'), item('ajuda')];
+  return [item('hoje'), meio, item('evidencias')];
 }
 
 function infoConta() {
@@ -103,15 +110,29 @@ function cabecalho() {
   $('#topo-info').innerHTML = infoConta();
   $('#abas').innerHTML = nav.map(x => a(x, 'aba')).join('');
   // celular: barra inferior com até quatro destinos e "Mais"
-  const curta = nav.length > 5 && !nav.some(x => x.botao) ? [nav[0], nav.find(x => x.aba === 'painel'), nav.find(x => x.aba === 'checklist'), nav.find(x => x.aba === 'kanban')].filter(Boolean) : nav;
-  $('#barra').innerHTML = curta.map(x => a(x, 'bi')).join('') + (nav.length > curta.length ? `<button class="bi${curta.some(x => x.ativa) ? '' : ' ativa'}" data-a="mais" aria-haspopup="dialog">Mais</button>` : '');
+  $('#barra').innerHTML = nav.map(x => a(x, 'bi')).join('');
+}
+
+/** Abas de dentro de um destino agrupado (só aparecem nas telas irmãs). */
+function subabas() {
+  const g = grupoDe(app.aba); if (!g) return '';
+  const links = GRUPOS[g].map(id => `<a href="${app.link(id)}" class="subaba${id === app.aba ? ' ativa' : ''}"${id === app.aba ? ' aria-current="page"' : ''}>${esc(SUBROTULO[id])}</a>`).join('');
+  return `<nav class="subabas" aria-label="${g === 'painel' ? 'Seções do painel' : 'Seções do regulatório'}">${links}</nav>`;
+}
+
+/** Conta a abertura da tela (só o nome da tela e o papel; nunca quem abriu nem o conteúdo). Só no modo de equipe e só quando a tela muda. */
+let ultimaContada = '';
+function contarUso() {
+  if (app.backend?.modo !== 'equipe' || app.aba === ultimaContada) return;
+  ultimaContada = app.aba; app.backend.admin('uso_registrar', { p_tela: app.aba }).catch(() => {});
 }
 
 function render() {
   if (!app.store) return;
+  contarUso();
   const main = $('#conteudo'), y = scrollY, v = VISOES[app.aba];
   cabecalho();
-  try { main.innerHTML = `<h1 class="sr">${esc(ROTULO[app.aba])}</h1>` + (v.semFaixa ? '' : faixaRecomendacao(app) + checklist.faixaProgresso(app)) + v.render(app); v.depois?.(app, main); }
+  try { main.innerHTML = `<h1 class="sr">${esc(ROTULO[app.aba])}</h1>` + subabas() + (v.semFaixa ? '' : faixaRecomendacao(app) + checklist.faixaProgresso(app)) + v.render(app); v.depois?.(app, main); }
   catch (e) { console.error(e); main.innerHTML = `<div class="painel erro"><h2>Não foi possível montar esta tela</h2><p>${esc(e.message)}</p><p>Seus dados não foram alterados. Exporte o projeto em Relatórios e avise o administrador.</p></div>`; }
   document.title = `${ROTULO[app.aba]} · Faculdade Integra | Preparação para Centro Universitário`;
   scrollTo(0, y);
@@ -121,13 +142,13 @@ function render() {
 function abrirConta() {
   const p = app.perfil(), gestao = ['gestor', 'admin'].includes(p.papel), lembretes = app.backend.modo === 'equipe' && app.backend.cfg?.lembretes === true;
   dialogo({ titulo: 'Conta', corpo: `<p>Você está como <strong>${esc(p.cargo)}</strong> (${esc(PAPEIS[p.papel])}).</p><div class="conta-info">${infoConta()}</div>
-    ${gestao ? '<p class="nota">Seu perfil sempre vê a visão completa.</p>' : `<label class="f-check"><input type="checkbox" data-ac="visao-completa"${app.completa() ? ' checked' : ''}> Mostrar a visão completa (todas as telas)</label><p class="nota">A visão simples mostra só o que você precisa fazer. A completa é a mesma da Coordenação Acadêmica, em modo de consulta.</p>`}
+    ${gestao ? '<p class="nota">Seu perfil sempre vê a visão completa.</p>' : `<label class="f-check"><input type="checkbox" data-ac="visao-completa"${app.completa() ? ' checked' : ''}> Mostrar a visão completa (todas as telas)</label><p class="nota">A visão simples mostra só o que você precisa fazer. A completa é a mesma da gestão, em modo de consulta.</p>`}
     ${lembretes ? '<label class="f-check"><input type="checkbox" data-ac="lembretes" disabled> Receber lembretes e avisos por e-mail</label><p class="nota">Lembrete às 8h nos dias úteis, só se houver algo que peça a sua atenção, e um aviso a cada movimentação que envolva você (envio, aprovação, devolução, bloqueio, comentário). Os avisos trazem o que foi feito e o que fazer agora.</p>' : ''}
     <p><a href="#/ajuda" data-fechar>Ajuda e glossário</a></p>` });
   if (lembretes) app.backend.admin('lembretes_minha_pref').then(v => { const c = document.querySelector('dialog[open] [data-ac="lembretes"]'); if (c) { c.checked = v !== false; c.disabled = false; } }).catch(() => {});
 }
 function abrirMais() {
-  const itens = app.completa() ? SECUNDARIAS.map(([id, desc]) => `<li><a class="btn${app.aba === id ? ' primario' : ''}" href="${app.link(id)}" data-fechar><strong>${esc(ROTULO[id])}</strong> <small>${esc(desc)}</small></a></li>`) : navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`);
+  const itens = app.completa() ? secundariasDe(app.perfil()).map(([id, rot, desc]) => `<li><a class="btn${app.aba === id || (id === 'elegibilidade' && grupoDe(app.aba) === 'regulatorio') ? ' primario' : ''}" href="${app.link(id)}" data-fechar><strong>${esc(rot)}</strong> <small>${esc(desc)}</small></a></li>`) : navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`);
   dialogo({ titulo: app.completa() ? 'Mais telas' : 'Todas as telas', corpo: `<ul class="menu-mais">${itens.join('')}</ul>
     <div class="f-acoes"><button class="btn" data-a="buscar">Buscar</button><button class="btn" data-a="conta">Conta</button></div>` });
 }
