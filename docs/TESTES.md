@@ -112,6 +112,17 @@ Lógica 29/29, SQL 11/11, assistente 9/9 (`npm run teste:assistente`), interface
 
 **Não exercitado:** a chamada ao modelo (modelo, `effort`, beta e `fallbacks` do SDK) com a API de verdade, e o caminho completo com uma pessoa logada, porque a chave da IA não está gravada.
 
+## Aplicativo instalável (PWA, 09/12/2026)
+
+Interface 23/23 (nos testes o service worker fica bloqueado, exceto neste caso).
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| Manifesto (`standalone`, pt-BR, azul `#011753`), ícones 192 e 512 e o "maskable" existem e respondem 200 | interface | aprovado |
+| Com o service worker ativo e **sem rede**, o sistema abre (Hoje) a partir do cache; nenhum endereço de outro site (Supabase, esm.sh) entra no cache | interface | aprovado |
+
+**Não exercitado:** instalação de fato no Android (Chrome) e no iPhone (Safari), o ícone na tela inicial e o aviso de instalação; no modo de equipe, sem rede o sistema abre mas não mostra nem grava dados (de propósito). O emblema só existe em 96 px, então os ícones de 192/512 saem ampliados: peça o vetor ao setor de Comunicação.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |

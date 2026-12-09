@@ -29,6 +29,7 @@ await mkdir(SAIDA, { recursive: true });
 
 const exe = process.env.CHROME || (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
 const nav = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
+{ const nc = nav.newContext.bind(nav); nav.newContext = (o = {}) => nc({ serviceWorkers: 'block', ...o }); } // o service worker só entra no caso do aplicativo instalável
 const resultados = []; const errosJS = [];
 async function caso(nome, fn) { try { await fn(); resultados.push(['ok', nome]); console.log('ok  -', nome); } catch (e) { resultados.push(['FALHOU', nome, e.message]); console.log('FALHOU -', nome, '\n   ', e.message.split('\n').slice(0, 6).join(' | ')); try { await A.screenshot({ path: join(SAIDA, 'falha-' + resultados.length + '.png') }); } catch {} } }
 const vigiar = pg => { pg.on('pageerror', e => errosJS.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errosJS.push(m.text()); }); return pg; };
@@ -530,6 +531,21 @@ await caso('assistente de IA: aparece só se ligado e fora do perfil leitor; res
   for (let i = errosJS.length - 1; i >= 0; i--) if (/status of 429/.test(errosJS[i])) errosJS.splice(i, 1); // o 429 é o caso simulado
   assert.equal(await pg.locator('[data-ak="ia"]').first().isDisabled(), false, 'botões voltam a funcionar'); assert.equal(chamadas[1].corpo.acao, 'rascunhar');
   assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sem rolagem lateral'); await cx.close();
+});
+
+await caso('aplicativo instalável (PWA): manifesto e ícones válidos; service worker abre o sistema sem rede e não guarda outros endereços', async () => {
+  const cx = await nav.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'allow' }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo');
+  const href = await pg.getAttribute('link[rel=manifest]', 'href'); const m = await (await cx.request.get(new URL(href, pg.url()).href)).json();
+  assert.equal(m.display, 'standalone'); assert.equal(m.lang, 'pt-BR'); assert.equal(m.theme_color, '#011753'); assert.ok(m.icons.some(i => i.sizes === '192x192') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
+  for (const i of m.icons) assert.equal((await cx.request.get(new URL(i.src, new URL(href, pg.url())).href)).status(), 200, i.src);
+  await pg.evaluate(() => navigator.serviceWorker.ready); await pg.reload(); await pg.waitForFunction(() => !!navigator.serviceWorker.controller); await pg.waitForSelector('.hoje-topo');
+  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v1')).keys()).map(r => new URL(r.url).pathname));
+  assert.ok(guardados.some(p => p.endsWith('/index.html') || p.endsWith('/')) && guardados.some(p => p.endsWith('js/main.js')) && guardados.some(p => p.endsWith('offline.html')), 'o básico foi guardado');
+  await cx.setOffline(true); await pg.reload(); await pg.waitForSelector('.hoje-topo'); assert.match(await pg.locator('#conteudo').innerText(), /Hoje|hoje|Próxim|Aguard|Nada/i, 'abre sem rede');
+  await cx.setOffline(false);
+  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v1')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
+  await cx.close();
 });
 
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {

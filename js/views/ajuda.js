@@ -20,6 +20,10 @@ export function render(app) {
     <ul class="lista"><li>Atribuir nota a indicador.</li><li>Aprovar ou concluir uma entrega.</li><li>Marcar requisito como atendido ou homologar curso.</li></ul>
     <p class="nota">Lembretes por e-mail ou WhatsApp dependem do modo de equipe e de um serviço de envio; no modo atual os avisos aparecem ao abrir o sistema.</p>
   </section>
+  <section class="painel"><h2>Instalar no celular</h2>
+    <ul class="lista"><li><strong>Android (Chrome):</strong> menu ⋮ › <em>Instalar aplicativo</em> (ou <em>Adicionar à tela inicial</em>).</li><li><strong>iPhone (Safari):</strong> botão de compartilhar › <em>Adicionar à Tela de Início</em>.</li></ul>
+    <p class="nota">O ícone abre o sistema em tela cheia, como um aplicativo. É preciso estar conectado para ver e gravar os dados da equipe.</p>
+  </section>
   <section class="painel"><h2>Glossário</h2><dl class="glossario">${Object.entries(GLOSSARIO).map(([k, [t, d]]) => `<dt id="g-${k}">${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></section>
   <section class="painel"><h2>Seu perfil</h2><p>Você está como <strong>${esc(p.cargo)}</strong>. ${app.completa() ? 'A visão completa está ligada.' : 'Você vê a visão simplificada.'} Para trocar, use <button class="link" data-a="conta">Conta</button>.</p></section>`;
 }

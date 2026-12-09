@@ -299,3 +299,8 @@ async function iniciar() {
   lerHash(); render();
 }
 iniciar();
+
+// Aplicativo instalável (PWA): só em https ou localhost; o arquivo único (file://) e os testes (__SEM_SW) ficam de fora.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !globalThis.__SEM_SW) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
