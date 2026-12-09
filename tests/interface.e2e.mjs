@@ -558,6 +558,19 @@ await caso('modelos de documento: o botão baixa .docx de verdade (relatório, a
   await cx.close();
 });
 
+await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e continuam a um toque', async () => {
+  const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  const rotulos = async seletor => (await pg.locator(seletor).allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
+  assert.deepEqual(await rotulos('.abas > *'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
+  await pg.locator('.abas button[data-a="mais"]').click(); const dl = pg.locator('dialog[open]');
+  assert.deepEqual((await dl.locator('.menu-mais strong').allInnerTexts()), ['Checklist', 'Elegibilidade', 'Eixos e indicadores', 'Cursos', 'Agenda e visita', 'Relatórios', 'Fontes e administração', 'Ajuda']);
+  await dl.getByRole('link', { name: /Elegibilidade/ }).click(); await pg.waitForFunction(() => location.hash.startsWith('#/elegibilidade'));
+  assert.match(await pg.locator('.abas button[data-a="mais"]').getAttribute('class'), /ativa/, 'Mais fica marcado dentro de uma tela de apoio');
+  await pg.setViewportSize({ width: 390, height: 800 }); assert.deepEqual(await rotulos('.barra-inferior .bi'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
+  await pg.screenshot({ path: join(SAIDA, 'celular-menu-gestao.png') }); await cx.close();
+});
+
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');

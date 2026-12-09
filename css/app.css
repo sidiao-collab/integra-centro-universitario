@@ -246,3 +246,6 @@ body { padding-bottom: 4.4rem; }
 .exemplos ul { margin: .3rem 0 .4rem 1.1rem; padding: 0; } .exemplos li { margin: .15rem 0; }
 .assistente { border: 1px dashed var(--marca-1-linha, #b9c3df); border-radius: .5rem; padding: .5rem .85rem; margin: .6rem 0; }
 .ia-texto { white-space: pre-wrap; overflow-wrap: anywhere; margin: .5rem 0; }
+button.aba, button.bi { font-family: inherit; cursor: pointer; background: none; border-left: 0; border-right: 0; }
+button.aba { border-top: 0; border-bottom: 3px solid transparent; } button.aba.ativa { border-bottom-color: #fff; }
+.menu-mais .btn small { display: block; font-weight: 400; opacity: .8; }

@@ -68,10 +68,13 @@ function lerHash() {
   app.params = Object.fromEntries(new URLSearchParams(q));
 }
 
-/** Navegação por nível: quem só entrega vê três itens; a gestão vê tudo. */
+/** Telas de apoio da visão completa: ficam atrás de "Mais" para o menu da gestão ter só cinco destinos. */
+const SECUNDARIAS = [['checklist', 'Progresso geral do projeto'], ['elegibilidade', 'Requisitos legais e corpo docente'], ['indicadores', 'Os 50 indicadores do instrumento'], ['cursos', 'Cursos e conferência regulatória'], ['agenda', 'Processo, marcos e visita'], ['relatorios', 'Relatórios e exportações'], ['admin', 'Fontes, perfis e convites'], ['ajuda', 'Passo a passo e glossário']];
+
+/** Navegação por nível: quem só entrega vê três itens; a gestão vê cinco (Hoje, Painel, Tarefas, Evidências, Mais). */
 function navegacao() {
   const p = app.perfil(), item = (aba, rotulo = ROTULO[aba], params = {}, ativa = app.aba === aba) => ({ aba, rotulo, href: app.link(aba, params), ativa });
-  if (app.completa()) return ABAS.map(([id]) => (id === 'kanban' && ['gestor', 'validador', 'executor'].includes(p.papel) ? item('kanban', 'Kanban', { meu: 1 }) : item(id))); // abre nas minhas; "todos" fica a um toque
+  if (app.completa()) return [item('hoje'), item('painel'), item('kanban', 'Tarefas', ['gestor', 'validador', 'executor'].includes(p.papel) ? { meu: 1 } : {}), item('evidencias'), { aba: 'mais', rotulo: 'Mais', botao: true, ativa: SECUNDARIAS.some(([id]) => id === app.aba) }]; // Tarefas abre nas minhas; "todas" fica a um toque
   if (p.papel === 'validador') return [item('hoje'), item('painel'), item('checklist'), item('kanban', 'Validar', { fase: 'validacao', meu: 1 }), item('ajuda')];
   if (p.papel === 'leitor') return [item('hoje'), item('painel'), item('ajuda')];
   const meus = (p.cursos || []).filter(c => c !== '*');
@@ -96,11 +99,11 @@ function infoConta() {
 function cabecalho() {
   const nav = navegacao(), n = urgentes(itensHoje(app.perfil(), estadoDe(app.store), hojeISO()));
   const selo = n ? ` <span class="selo" aria-label="${n} itens pedem atenção">${n}</span>` : '';
-  const a = (x, cls) => `<a href="${x.href}" class="${cls}${x.ativa ? ' ativa' : ''}"${x.ativa ? ' aria-current="page"' : ''}>${esc(x.rotulo)}${x.aba === 'hoje' ? selo : ''}</a>`;
+  const a = (x, cls) => x.botao ? `<button type="button" class="${cls}${x.ativa ? ' ativa' : ''}" data-a="mais" aria-haspopup="dialog"${x.ativa ? ' aria-current="page"' : ''}>${esc(x.rotulo)}</button>` : `<a href="${x.href}" class="${cls}${x.ativa ? ' ativa' : ''}"${x.ativa ? ' aria-current="page"' : ''}>${esc(x.rotulo)}${x.aba === 'hoje' ? selo : ''}</a>`;
   $('#topo-info').innerHTML = infoConta();
   $('#abas').innerHTML = nav.map(x => a(x, 'aba')).join('');
   // celular: barra inferior com até quatro destinos e "Mais"
-  const curta = nav.length > 5 ? [nav[0], nav.find(x => x.aba === 'painel'), nav.find(x => x.aba === 'checklist'), nav.find(x => x.aba === 'kanban')].filter(Boolean) : nav;
+  const curta = nav.length > 5 && !nav.some(x => x.botao) ? [nav[0], nav.find(x => x.aba === 'painel'), nav.find(x => x.aba === 'checklist'), nav.find(x => x.aba === 'kanban')].filter(Boolean) : nav;
   $('#barra').innerHTML = curta.map(x => a(x, 'bi')).join('') + (nav.length > curta.length ? `<button class="bi${curta.some(x => x.ativa) ? '' : ' ativa'}" data-a="mais" aria-haspopup="dialog">Mais</button>` : '');
 }
 
@@ -122,7 +125,8 @@ function abrirConta() {
     <p><a href="#/ajuda" data-fechar>Ajuda e glossário</a></p>` });
 }
 function abrirMais() {
-  dialogo({ titulo: 'Todas as telas', corpo: `<ul class="menu-mais">${navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`).join('')}</ul>
+  const itens = app.completa() ? SECUNDARIAS.map(([id, desc]) => `<li><a class="btn${app.aba === id ? ' primario' : ''}" href="${app.link(id)}" data-fechar><strong>${esc(ROTULO[id])}</strong> <small>${esc(desc)}</small></a></li>`) : navegacao().map(x => `<li><a class="btn${x.ativa ? ' primario' : ''}" href="${x.href}" data-fechar>${esc(x.rotulo)}</a></li>`);
+  dialogo({ titulo: app.completa() ? 'Mais telas' : 'Todas as telas', corpo: `<ul class="menu-mais">${itens.join('')}</ul>
     <div class="f-acoes"><button class="btn" data-a="buscar">Buscar</button><button class="btn" data-a="conta">Conta</button></div>` });
 }
 function abrirBusca() {

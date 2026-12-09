@@ -136,6 +136,12 @@ Lógica e modelos 33/33 (`tests/modelos.test.mjs`), interface 24/24.
 
 **Não exercitado:** abrir os arquivos no Word, no Google Docs e no LibreOffice (não há Word nem LibreOffice nesta máquina). Abra as três amostras de `docs/previa-modelos/` antes de aprovar.
 
+## Menu da gestão em cinco destinos (09/12/2026)
+
+Interface 25/25. Caso novo: a visão completa mostra Hoje, Painel, Tarefas, Evidências e Mais (desktop e barra inferior do celular); "Mais" abre as oito telas de apoio e fica marcado quando uma delas está aberta. Conferido por captura de tela em 1280 px e 390 px.
+
+**Não exercitado:** teste de uso com pessoas reais (a auditoria recomenda 3 a 5 pessoas, 15 minutos). O Manual do Usuario em PDF ainda cita os nomes antigos das abas.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |
