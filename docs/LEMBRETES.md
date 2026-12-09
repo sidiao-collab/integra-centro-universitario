@@ -1,6 +1,6 @@
 # Lembretes e resumo semanal por e-mail (Brevo)
 
-**Situação em 09/12/2026: implantado e com a chave do Brevo gravada, mas TRAVADO: nada vai à equipe até o responsável gravar `LEMBRETES_ATIVOS=sim`.** A migração `0006`, a função `lembretes` e o agendamento
+**Situação em 09/12/2026: LIBERADO pelo responsável (`LEMBRETES_ATIVOS=sim`, `lembretes: true`).** Para pausar tudo, apague esse segredo: a função volta a responder 503. A migração `0006`, a função `lembretes` e o agendamento
 (dias úteis e segunda-feira, 8h de Brasília) estão no Supabase, mas **nenhum e-mail sai**: falta a chave do Brevo e um
 remetente verificado (a função responde 503 "Lembretes ainda não ativados"), e o site está com `lembretes: false` em
 `js/config.js`. O provedor escolhido pela instituição é o **Brevo**. A decisão de LGPD da seção 4 continua pendente do Jurídico/DPO.
