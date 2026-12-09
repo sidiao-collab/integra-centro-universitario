@@ -16,11 +16,11 @@ const CURSOS_BASE = [
 ];
 export const PERFIS = [
   P('admin_inst', 'Administrador institucional do sistema', 'admin', ['*']),
-  P('coord_acad', 'Coordenação Acadêmica', 'gestor', ['*']),
   P('pi', 'Procurador(a) Institucional (PI)', 'gestor', ['*']),
   P('dir_geral', 'Direção Geral', 'validador', ['*']),
   P('dir_acad', 'Direção Acadêmica', 'validador', ['*']),
   P('dir_adm', 'Direção Administrativo-Financeira', 'validador', ['*']),
+  P('dir_op', 'Direção de Operações', 'validador', ['*']),
   P('cpa', 'Presidência da CPA', 'validador', ['*']),
   P('juridico', 'Jurídico', 'validador', ['*']),
   P('consup', 'Secretaria do CONSUP', 'executor'),
@@ -113,11 +113,11 @@ export const REQUISITOS = [
   R('R01', 'Seis anos de funcionamento regular como faculdade', ['F04', 'F12', 'F18'], 'Res. CNE/CES nº 1/2010, art. 2º (texto oficial a importar); serviço federal', 'Ato de credenciamento e funcionamento regular há, no mínimo, seis anos na data do protocolo.', ['pi', 'secretaria']),
   R('R02', 'CI ≥ 4 na avaliação in loco do ciclo imediatamente anterior', ['F03', 'F04', 'F18'], 'Decreto nº 9.235/2017, art. 16, VI', 'Conceito Institucional igual ou superior a 4, com relatório externo identificado. Manter separados CI, CI-EaD histórico, IGC, CC, CPC e Enade.', ['pi', 'secretaria'],
     { notas: 'A meta de gestão é CI 5; o requisito legal é CI ≥ 4.' }),
-  R('R03', 'Um quinto do corpo docente em tempo integral', ['F03'], 'Decreto nº 9.235/2017, art. 16, I', 'Docentes em regime de tempo integral ≥ 1/5 dos docentes únicos vinculados à mantida na data-base.', ['pessoas', 'coord_acad'], { calc: 'ti' }),
-  R('R04', 'Um terço do corpo docente com mestrado ou doutorado', ['F03'], 'Decreto nº 9.235/2017, art. 16, II', 'Mestres e doutores ≥ 1/3 dos docentes únicos vinculados à mantida na data-base.', ['pessoas', 'coord_acad'], { calc: 'titulados' }),
+  R('R03', 'Um quinto do corpo docente em tempo integral', ['F03'], 'Decreto nº 9.235/2017, art. 16, I', 'Docentes em regime de tempo integral ≥ 1/5 dos docentes únicos vinculados à mantida na data-base.', ['pessoas', 'dir_acad'], { calc: 'ti' }),
+  R('R04', 'Um terço do corpo docente com mestrado ou doutorado', ['F03'], 'Decreto nº 9.235/2017, art. 16, II', 'Mestres e doutores ≥ 1/3 dos docentes únicos vinculados à mantida na data-base.', ['pessoas', 'dir_acad'], { calc: 'titulados' }),
   R('R05', 'Oito graduações próprias reconhecidas, com conceito satisfatório in loco', ['F03', 'F18'], 'Decreto nº 9.235/2017, art. 16, III', 'No mínimo oito cursos de graduação da Integra reconhecidos e com conceito satisfatório na avaliação externa in loco do Inep.', ['pi'], { calc: 'oito' }),
-  R('R06', 'Programa de extensão institucionalizado nas áreas dos cursos', ['F03'], 'Decreto nº 9.235/2017, art. 16, IV', 'Programa institucional de extensão cobrindo as áreas de conhecimento dos cursos de graduação (verificação distinta da extensão curricular).', ['nupeex', 'coord_acad']),
-  R('R07', 'Programa de iniciação científica orientado por mestres ou doutores', ['F03'], 'Decreto nº 9.235/2017, art. 16, V', 'Programa com projetos orientados por docentes doutores ou mestres (pode incluir iniciação profissional, tecnológica e à docência): seleção, execução, participação discente e produtos.', ['nupeex', 'coord_acad']),
+  R('R06', 'Programa de extensão institucionalizado nas áreas dos cursos', ['F03'], 'Decreto nº 9.235/2017, art. 16, IV', 'Programa institucional de extensão cobrindo as áreas de conhecimento dos cursos de graduação (verificação distinta da extensão curricular).', ['nupeex', 'dir_acad']),
+  R('R07', 'Programa de iniciação científica orientado por mestres ou doutores', ['F03'], 'Decreto nº 9.235/2017, art. 16, V', 'Programa com projetos orientados por docentes doutores ou mestres (pode incluir iniciação profissional, tecnológica e à docência): seleção, execução, participação discente e produtos.', ['nupeex', 'dir_acad']),
   R('R08', 'Sem penalidade em processo de supervisão nos últimos dois anos', ['F03'], 'Decreto nº 9.235/2017, art. 16, VII', 'Nenhuma penalidade em processo administrativo de supervisão nos dois anos anteriores, contados da publicação do ato que penalizou a IES.', ['juridico', 'pi']),
   R('R09', 'Histórico de penalidades e de supervisão na Res. CNE/CES nº 1/2010 (redação de 2017)', ['F05', 'F04'], 'Res. CNE/CES nº 1/2010, art. 3º, IX, e art. 5º, § 1º (redação da Res. nº 2/2017)', 'Registros próprios: (a) penalidades do § 1º do art. 46 da LDB nos últimos 5 anos, para a IES ou qualquer curso; (b) medidas de supervisão (termos de saneamento, despachos, protocolos de compromisso) com ênfase nos últimos 3 anos, sem ultrapassar 20% dos cursos nem alcançar cursos com mais de 30% dos alunos.', ['juridico', 'pi'],
     { notas: 'Anotar termo inicial e consequência de cada regra. Compatibilidade com o art. 16, VII, do Decreto (posterior) a ser analisada pelo Jurídico. Não aplicar redação revogada.' }),
@@ -171,15 +171,15 @@ export const CANDIDATOS_CONFERENCIA = ['dir', 'psi', 'odo', 'enf', 'ped', 'agr',
 // ---------------------------------------------------------------- Metas do PDI (Quadro 61)
 const M = (id, perspectiva, objetivo, meta, responsavel, metodo = '') => ({ id, perspectiva, objetivo, meta, responsavel, linhaBase: null, resultado: null, periodo: '', metodo, fonte: 'F21', quadro: 'Quadro 61 — Objetivos estratégicos e metas 2026–2030 (item 13.16)' });
 export const METAS_PDI = [
-  M('M01', 'Sociedade/Estudantes', 'Excelência da formação', 'Conceito 5 em 100% dos cursos avaliados', 'coord_acad', 'Meta de conceito de CURSO; distinta da meta de CI 5 deste projeto.'),
+  M('M01', 'Sociedade/Estudantes', 'Excelência da formação', 'Conceito 5 em 100% dos cursos avaliados', 'dir_acad', 'Meta de conceito de CURSO; distinta da meta de CI 5 deste projeto.'),
   M('M02', 'Sociedade/Estudantes', 'Permanência com êxito', 'Evasão −3 pp; retenção +5 pp', 'nad'),
   M('M03', 'Sociedade/Estudantes', 'Ampliação do acesso', '1.200 bolsas; crescimento da EaD', 'dir_adm'),
   M('M04', 'Sociedade/Estudantes', 'Impacto social', '7.000 pessoas atendidas/ano', 'nupeex', 'Distinguir pessoas únicas de atendimentos repetidos.'),
   M('M05', 'Processos internos', 'Curricularização da extensão', '100% dos cursos', 'nupeex'),
-  M('M06', 'Processos internos', 'Metodologias ativas', '≥ 90% dos planos de ensino', 'coord_acad'),
+  M('M06', 'Processos internos', 'Metodologias ativas', '≥ 90% dos planos de ensino', 'dir_acad'),
   M('M07', 'Processos internos', 'Cultura de avaliação', 'Ciclo CPA/ano; adesão ≥ 70%', 'cpa', 'Definir denominador por segmento.'),
   M('M08', 'Aprendizado/Crescimento', 'Titulação docente', '70% de mestres e doutores', 'pessoas', 'Sobre docentes únicos na data-base. Nível 5 do indicador 4.1 (IAIE 2017) pede ≥ 80%.'),
-  M('M09', 'Aprendizado/Crescimento', 'Produção e formação continuada', '≥ 80% do corpo docente em formação/ano', 'coord_acad'),
+  M('M09', 'Aprendizado/Crescimento', 'Produção e formação continuada', '≥ 80% do corpo docente em formação/ano', 'dir_acad'),
   M('M10', 'Sustentabilidade financeira', 'Equilíbrio econômico', 'Superávit operacional ≥ 5%', 'dir_adm'),
   M('M11', 'Sustentabilidade financeira', 'Diversificação de receitas', 'Ampliar a participação da EaD e da pós', 'dir_adm'),
 ];
@@ -188,18 +188,21 @@ export const METAS_PDI = [
 const dias = n => { const d = new Date(C + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const PRAZO = { 1: dias(14), 2: dias(42), 3: dias(70), 4: '' }; // semanas 1–2, 3–6, 7–10, depois
 const ORIGEM = 'plano interno sugerido (ajustável)';
-const cartao = (id, titulo, o = {}) => ({
+// Executor e aprovador são pessoas (cargos) distintas; consultados e informados não repetem quem já tem papel no cartão.
+const distinto = (a, e) => (a === e ? (e === 'dir_geral' ? 'dir_acad' : 'dir_geral') : a);
+const semRepetir = (l, ...fora) => [...new Set(l)].filter(x => !fora.includes(x));
+const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: distinto(c.aprovador, c.executor), consultados: semRepetir(c.consultados, c.executor, distinto(c.aprovador, c.executor)), informados: semRepetir(c.informados, c.executor, distinto(c.aprovador, c.executor)) }))({
   id, titulo, fase: o.fase || 'planejar', arquivado: false, bloqueio: o.bloqueio || null,
   tipo: o.tipo || 'acao', frente: o.frente || '', requisitos: o.requisitos || [], indicadores: o.indicadores || [], cursos: o.cursos || [],
   ambiente: o.ambiente || '', risco: o.risco || 'medio', prioridade: o.prioridade || 'media', critico: !!o.critico,
-  executor: o.executor || 'coord_acad', aprovador: o.aprovador || 'coord_acad', consultados: o.consultados || [], informados: o.informados || [],
+  executor: o.executor || 'dir_acad', aprovador: o.aprovador || 'dir_geral', consultados: o.consultados || [], informados: o.informados || [],
   prazoInterno: PRAZO[o.etapa || 2], prazoOficial: '', origemPrazo: ORIGEM, etapa: o.etapa || 2,
   dependencias: o.dependencias || [], subtarefas: (o.subtarefas || []).map(t => ({ t, ok: false })), comentarios: [], decisoes: [],
   evidencias: [], produto: o.produto || '', aceite: o.aceite || '', recurso: o.recurso || '', decisaoDirecao: !!o.decisaoDirecao, descricao: o.descricao || '',
 });
 
-const APROV_EIXO = { 1: 'dir_geral', 2: 'dir_acad', 3: 'coord_acad', 4: 'dir_adm', 5: 'dir_adm' };
-const aprovDistinto = (exec, pref) => (exec === pref ? (pref === 'coord_acad' ? 'dir_acad' : 'coord_acad') : pref);
+const APROV_EIXO = { 1: 'dir_geral', 2: 'dir_acad', 3: 'dir_acad', 4: 'dir_adm', 5: 'dir_adm' };
+const aprovDistinto = (exec, pref) => (exec === pref ? (pref === 'dir_acad' ? 'dir_geral' : 'dir_acad') : pref);
 
 // (a) uma ação por indicador
 const cartoesIndicadores = INDICADORES_2017.map(i => cartao('IND-' + i.codigo, i.acao, {
@@ -239,7 +242,7 @@ const cartoesCursos = CURSOS_BASE.flatMap(([id, nome]) => {
   });
   const p = PAUTA[id];
   const aca = cartao('CUR-' + id.toUpperCase() + '-ACA', `${nome}: ${p[0]}`, {
-    tipo: 'curso_academico', cursos: [id], indicadores: IND_CURSO[id], executor: 'coord_' + id, aprovador: 'coord_acad', consultados: p[1], informados: ['cpa'],
+    tipo: 'curso_academico', cursos: [id], indicadores: IND_CURSO[id], executor: 'coord_' + id, aprovador: 'dir_acad', consultados: p[1], informados: ['cpa'],
     etapa: 2, ambiente: p[3], produto: p[2], frente: 'Contribuição do curso',
     aceite: 'Entrega com período, origem e autoria; dados de pessoas apenas agregados; decisão decorrente da avaliação identificada.',
     subtarefas: ['Reunir registros com o NDE', 'Conferir capacidade e supervisão', 'Enviar evidência agregada', 'Registrar a decisão tomada após a avaliação'],
@@ -251,11 +254,11 @@ const cartoesCursos = CURSOS_BASE.flatMap(([id, nome]) => {
 const FRT = (id, eixo, titulo, exec, aprov, produto, extra = {}) => cartao(id, titulo, { tipo: 'frente', frente: VERSAO_IAIE.eixos[eixo], executor: exec, aprovador: aprov, produto, etapa: extra.etapa || 2, indicadores: extra.ind || [], aceite: extra.aceite || 'Produto entregue com origem, período, cobertura e devolutiva.', consultados: extra.cons || [], prioridade: extra.pri || 'media', decisaoDirecao: !!extra.dd, critico: !!extra.critico });
 const cartoesFrentes = [
   FRT('FRT-1A', 1, 'Montar série comparável das avaliações internas e externas (linha do tempo, decisões e impactos)', 'cpa', 'dir_geral', 'Série comparável + linha do tempo', { ind: ['1.1', '1.4'], pri: 'alta' }),
-  FRT('FRT-1B', 1, 'Direção e Coordenação Acadêmica: comprovar as ações de gestão decorrentes da autoavaliação', 'coord_acad', 'dir_geral', 'Quadro recomendação da CPA → ação → resultado', { ind: ['1.1', '1.5'], cons: ['cpa'] }),
+  FRT('FRT-1B', 1, 'Direção e Coordenação Acadêmica: comprovar as ações de gestão decorrentes da autoavaliação', 'dir_acad', 'dir_geral', 'Quadro recomendação da CPA → ação → resultado', { ind: ['1.1', '1.5'], cons: ['cpa'] }),
   FRT('FRT-2A', 2, 'Verificar previsão de polos, formatos de oferta e coerência do PDI com a organização pleiteada', 'pi', 'dir_acad', 'Nota de enquadramento do PDI', { ind: ['2.6', '2.7'], etapa: 1, pri: 'alta', critico: true }),
-  FRT('FRT-2B', 2, 'Articular NDEs e parceiros para comprovar relevância regional, pesquisa e extensão', 'nupeex', 'dir_acad', 'Matriz meta–execução–resultado por iniciativa', { ind: ['2.3', '2.5'], cons: ['coord_acad'] }),
-  FRT('FRT-3A', 3, 'Amostrar graduação, pós, IC, extensão, egressos, comunicação, atendimento e permanência', 'coord_acad', 'dir_acad', 'Amostras com origem, cobertura e devolutiva', { ind: ['3.1', '3.5', '3.7', '3.11'], cons: ['nupeex', 'nad', 'comunicacao', 'ouvidoria'] }),
-  FRT('FRT-3B', 3, 'Conferir registros de monitoria, ouvidoria e providências', 'ouvidoria', 'coord_acad', 'Amostra anonimizada manifestação → providência', { ind: ['3.10', '3.11'] }),
+  FRT('FRT-2B', 2, 'Articular NDEs e parceiros para comprovar relevância regional, pesquisa e extensão', 'nupeex', 'dir_acad', 'Matriz meta–execução–resultado por iniciativa', { ind: ['2.3', '2.5'], cons: ['dir_acad'] }),
+  FRT('FRT-3A', 3, 'Amostrar graduação, pós, IC, extensão, egressos, comunicação, atendimento e permanência', 'dir_acad', 'dir_acad', 'Amostras com origem, cobertura e devolutiva', { ind: ['3.1', '3.5', '3.7', '3.11'], cons: ['nupeex', 'nad', 'comunicacao', 'ouvidoria'] }),
+  FRT('FRT-3B', 3, 'Conferir registros de monitoria, ouvidoria e providências', 'ouvidoria', 'dir_acad', 'Amostra anonimizada manifestação → providência', { ind: ['3.10', '3.11'] }),
   FRT('FRT-4A', 4, 'Auditar titulação, regime, carreira e formação de docentes, técnicos e equipe digital', 'pessoas', 'dir_adm', 'Censo conciliado', { ind: ['4.1', '4.2', '4.3', '4.4'], pri: 'alta', etapa: 1, critico: true }),
   FRT('FRT-4B', 4, 'Auditar representatividade, atas e participação na definição de prioridades orçamentárias', 'consup', 'dir_geral', 'Estudo de uma decisão orçamentária originada na avaliação', { ind: ['4.5', '4.8'], cons: ['dir_adm'] }),
   FRT('FRT-5A', 5, 'Vistoriar salas, auditórios, espaços docentes e discentes, convivência, sanitários, CPA, biblioteca, laboratórios, clínicas e cenários externos', 'infra', 'dir_adm', 'Inventário, registro do teste, correção, reteste e capacidade por turno', { ind: ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7', '5.9', '5.12'], pri: 'alta' }),
@@ -272,7 +275,7 @@ const cartoesRequisitos = REQUISITOS.map(r => cartao('REQ-' + r.id, `${r.id} · 
 // (e) prioritários e pendências institucionais
 const cartoesEspeciais = [
   cartao('PRI-TITULACAO', 'Titulação: conciliar mínimo legal, meta do PDI e descritor 4.1', {
-    tipo: 'prioritario', prioridade: 'alta', risco: 'alto', critico: true, requisitos: ['R04'], indicadores: ['4.1'], executor: 'pessoas', aprovador: 'pi', consultados: ['coord_acad', 'secretaria'], informados: ['dir_geral'], etapa: 1, frente: 'Políticas de Gestão',
+    tipo: 'prioritario', prioridade: 'alta', risco: 'alto', critico: true, requisitos: ['R04'], indicadores: ['4.1'], executor: 'pessoas', aprovador: 'pi', consultados: ['dir_acad', 'secretaria'], informados: ['dir_geral'], etapa: 1, frente: 'Políticas de Gestão',
     descricao: 'Três réguas distintas: mínimo legal de 1/3 (art. 16, II); meta do PDI de 70% até 2030 (Quadro 61); nível 5 do indicador 4.1 no IAIE 2017, ≥ 80%. Entre a meta do PDI e o nível 5 há dez pontos percentuais. O déficit em pessoas só é exibido após validar o denominador. O 4.1 isolado não é condição obrigatória para CI global 5.',
     subtarefas: ['Conciliar contrato, regime, titulação e Censo', 'Validar o número de docentes únicos na data-base', 'Conferir diplomas stricto sensu', 'Registrar o censo validado em Elegibilidade › Corpo docente', 'Apresentar à Direção o plano de titulação com custo'],
     produto: 'Censo docente conciliado e plano de titulação', aceite: 'Denominador validado por Gestão de Pessoas e PI; três réguas calculadas sobre o mesmo censo.', recurso: 'Custo do plano de titulação a estimar por Gestão de Pessoas.', decisaoDirecao: true,
@@ -288,11 +291,11 @@ const cartoesEspeciais = [
   cartao('PEN-TSB', 'Documentar Técnico em Saúde Bucal e o uso compartilhado da infraestrutura', { tipo: 'pendencia', executor: 'secretaria', aprovador: 'pi', cursos: ['tsb', 'odo'], indicadores: ['5.7'], etapa: 2, frente: 'Dependências institucionais', produto: 'Agenda, capacidade, instrumento de cooperação e usuários por ambiente', aceite: 'Uso compartilhado demonstrado sem somar a oferta à contagem dos oito.' }),
   cartao('PEN-MESTRADO', 'Verificar o Mestrado em Educação: convênio, instituição tituladora e registros CAPES/Sucupira', { tipo: 'pendencia', executor: 'pi', aprovador: 'dir_acad', indicadores: ['3.3'], etapa: 1, frente: 'Dependências institucionais', produto: 'Parecer de aplicabilidade do indicador 3.3', aceite: 'Autoria acadêmica da oferta e da produção preservada; parecer validado.' }),
   cartao('PEN-MARCA', 'Confirmar no manual de marca o azul institucional e a tipografia (logotipo do PDI já aplicado)', { tipo: 'pendencia', prioridade: 'baixa', risco: 'baixo', executor: 'comunicacao', aprovador: 'dir_geral', etapa: 2, frente: 'Dependências institucionais', produto: 'Códigos oficiais de cor e fonte em css/marca.css; arquivo vetorial do logotipo em assets/', aceite: 'Azul medido no logotipo (#011753) confirmado ou substituído pelo código do manual; proporção e área de proteção respeitadas.' }),
-  cartao('PEN-DESIGNACOES', 'Registrar designações por cargo (portarias) e convidar a equipe ao modo de equipe', { tipo: 'pendencia', executor: 'coord_acad', aprovador: 'dir_geral', etapa: 1, frente: 'Dependências institucionais', produto: 'Perfis com portaria de designação e contas convidadas', aceite: 'Cada cargo com pessoa designada e papel conferido; um aprovador por entrega.' }),
+  cartao('PEN-DESIGNACOES', 'Registrar designações por cargo (portarias) e convidar a equipe ao modo de equipe', { tipo: 'pendencia', executor: 'dir_acad', aprovador: 'dir_geral', etapa: 1, frente: 'Dependências institucionais', produto: 'Perfis com portaria de designação e contas convidadas', aceite: 'Cada cargo com pessoa designada e papel conferido; um aprovador por entrega.' }),
   cartao('PEN-SERVICO', 'Contratar/configurar o serviço multiusuário (Supabase) e publicar no GitHub Pages', { tipo: 'pendencia', executor: 'ti', aprovador: 'dir_adm', etapa: 1, frente: 'Dependências institucionais', produto: 'Projeto criado, migrações aplicadas, primeiro administrador designado', aceite: 'Teste com duas contas executado conforme o README.', recurso: 'Plano do serviço e domínio, se houver.', decisaoDirecao: true }),
   cartao('PEN-FONTES', 'Importar textos oficiais não abertos na consulta (Res. CNE/CES nº 1/2010, PN nº 20 e nº 23/2017, anexo da Portaria nº 224, IAIE oficial)', { tipo: 'pendencia', prioridade: 'alta', executor: 'pi', aprovador: 'juridico', etapa: 1, requisitos: ['R01', 'R09', 'R10', 'R11'], frente: 'Dependências institucionais', produto: 'Fontes com situação "aberta", dispositivo e data de consulta', aceite: 'Cada lacuna do cadastro de fontes resolvida ou justificada.' }),
   cartao('PEN-NUMEROS', 'Registrar números de processo, fase, formulário e prazos reais (se já houver protocolo)', { tipo: 'pendencia', executor: 'pi', aprovador: 'dir_geral', etapa: 1, requisitos: ['R16'], frente: 'Dependências institucionais', produto: 'Dados do processo em Agenda e visita', aceite: 'Número e fase conferidos no e-MEC.' }),
-  cartao('SIM-INTERNO', 'Realizar simulado interno da visita e reavaliar os indicadores', { tipo: 'acao', executor: 'coord_acad', aprovador: 'dir_geral', consultados: ['cpa', 'pi'], etapa: 4, frente: 'Simulado e decisão', produto: 'Relatório do simulado com notas justificadas', aceite: 'Todos os indicadores aplicáveis com nota e justificativa de avaliador interno distinto do executor.', decisaoDirecao: true }),
+  cartao('SIM-INTERNO', 'Realizar simulado interno da visita e reavaliar os indicadores', { tipo: 'acao', executor: 'dir_acad', aprovador: 'dir_geral', consultados: ['cpa', 'pi'], etapa: 4, frente: 'Simulado e decisão', produto: 'Relatório do simulado com notas justificadas', aceite: 'Todos os indicadores aplicáveis com nota e justificativa de avaliador interno distinto do executor.', decisaoDirecao: true }),
 ];
 
 // (f) Planilha geral da visita in loco de recredenciamento (modelo recebido em 02/12/2026, em branco).
@@ -302,7 +305,7 @@ export const PACOTE_PLANILHA = 'planilha-recredenciamento-2026-12-02';
 const LGPD = 'A aba preenchida contém dados pessoais (nomes, CPF): guarde a planilha apenas no repositório institucional privado. No sistema, registre a referência e, se útil, os totais — nunca cole a lista.';
 const ABA = (n, aba, o) => cartao('PLN-' + String(n).padStart(2, '0'), `Planilha da visita · preencher a aba "${aba}"`, {
   tipo: 'planilha', frente: 'Planilha geral da visita', ambiente: `Planilha geral de recredenciamento › aba ${aba}`, etapa: o.etapa || 2, prioridade: o.pri || 'media', risco: o.risco || 'medio', critico: !!o.critico,
-  executor: o.exec, aprovador: o.aprov, consultados: o.cons || [], informados: ['coord_acad'].filter(x => x !== o.exec && x !== o.aprov), requisitos: o.req || [], indicadores: o.ind || [],
+  executor: o.exec, aprovador: o.aprov, consultados: o.cons || [], informados: ['dir_acad'].filter(x => x !== o.exec && x !== o.aprov), requisitos: o.req || [], indicadores: o.ind || [],
   subtarefas: [...o.blocos, 'Conferir com o documento ou sistema de origem', 'Salvar a planilha no repositório privado e enviar a referência como evidência'],
   produto: `Aba "${aba}" preenchida e conferida na planilha geral (repositório privado)`,
   aceite: o.aceite || 'Todos os campos em amarelo preenchidos ou justificados; listas padronizadas respeitadas; fórmulas e quadros-resumo sem erro; dados conferidos com a origem e com a data-base.',
@@ -319,40 +322,40 @@ const cartoesPlanilha = [
   ABA(3, 'ATOS E INDICADORES', { exec: 'pi', aprov: 'dir_geral', cons: ['secretaria', 'juridico'], req: ['R01', 'R02', 'R08', 'R09'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
     desc: 'Atos institucionais, CI/CI-EaD/IGC dos últimos ciclos e pendências regulatórias.',
     blocos: ['Atos institucionais: portaria, D.O.U. e prazo de validade', 'Indicadores institucionais dos últimos ciclos (CI, CI-EaD, IGC faixa e contínuo)', 'Pendências regulatórias (supervisão, protocolo de compromisso): processo, data, situação e providência'] }),
-  ABA(4, 'CURSOS OFERTADOS', { exec: 'secretaria', aprov: 'pi', cons: ['coord_acad'], req: ['R05'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
+  ABA(4, 'CURSOS OFERTADOS', { exec: 'secretaria', aprov: 'pi', cons: ['dir_acad'], req: ['R05'], pri: 'alta', etapa: 1, critico: true, pessoal: false,
     desc: 'Todos os cursos de graduação: grau, modalidade, situação, atos, vagas, matriculados e conceitos.',
     blocos: ['Lista dos cursos com grau, modalidade e situação', 'Ato de autorização e último ato de reconhecimento/renovação de cada curso', 'Vagas anuais autorizadas e matriculados no semestre atual', 'CC, CPC, Enade e ano de referência', 'Ler os "Pontos de atenção" (cursos sem reconhecimento; CC ou CPC abaixo de 3)'],
     nota: 'os mesmos dados devem ser lançados na conferência regulatória de cada curso (tela Cursos), que alimenta a contagem dos oito.' }),
-  ABA(5, 'HISTÓRICO DE MATRÍCULAS', { exec: 'secretaria', aprov: 'coord_acad', ind: ['3.11'], pessoal: false,
+  ABA(5, 'HISTÓRICO DE MATRÍCULAS', { exec: 'secretaria', aprov: 'dir_acad', ind: ['3.11'], pessoal: false,
     desc: 'Ingressantes, matriculados, concluintes, estrangeiros, bolsistas e vagas ociosas, de 2024/1 a 2026/2.',
     blocos: ['2024/1 e 2024/2', '2025/1 e 2025/2', '2026/1 e 2026/2', 'Conferir os totais com o Censo da Educação Superior'] }),
   ABA(6, 'RELAÇÃO DE BOLSAS', { exec: 'nad', aprov: 'dir_adm', cons: ['financeiro'], ind: ['3.11', '3.4', '3.5'],
     desc: 'Bolsas e incentivos discentes ativos no semestre de referência.',
     blocos: ['Bolsas ativas: tipo de incentivo e vigência', 'Registrar no sistema apenas o total por tipo de incentivo'] }),
-  ABA(7, 'INICIAÇÃO CIENTÍFICA', { exec: 'nupeex', aprov: 'coord_acad', req: ['R07'], ind: ['3.4', '2.3'], pri: 'alta',
+  ABA(7, 'INICIAÇÃO CIENTÍFICA', { exec: 'nupeex', aprov: 'dir_acad', req: ['R07'], ind: ['3.4', '2.3'], pri: 'alta',
     desc: 'Projetos de IC por semestre: aluno, forma de incentivo, curso, projeto, orientador com titulação, início e término.',
     blocos: ['Projetos do semestre atual', 'Projetos do semestre anterior', 'Terceiro quadro da aba (período a confirmar no modelo)', 'Titulação de cada orientador (mestre ou doutor) conferida'] }),
-  ABA(8, 'EXTENSÃO', { exec: 'nupeex', aprov: 'coord_acad', req: ['R06'], ind: ['3.5'], pri: 'alta',
+  ABA(8, 'EXTENSÃO', { exec: 'nupeex', aprov: 'dir_acad', req: ['R06'], ind: ['3.5'], pri: 'alta',
     desc: 'Projetos de extensão por semestre: aluno, projeto, disciplina e orientador.',
     blocos: ['Projetos do semestre atual', 'Projetos do semestre anterior', 'Conferir a cobertura das áreas de todos os cursos'] }),
-  ABA(9, 'MONITORIA', { exec: 'coord_acad', aprov: 'dir_acad', cons: ['secretaria'], ind: ['3.1', '3.11'],
+  ABA(9, 'MONITORIA', { exec: 'dir_acad', aprov: 'dir_acad', cons: ['secretaria'], ind: ['3.1', '3.11'],
     desc: 'Monitores por semestre: disciplina, professor e tipo de incentivo.',
     blocos: ['Monitores do semestre atual', 'Monitores do semestre anterior'] }),
-  ABA(10, 'CORPO DOCENTE', { exec: 'pessoas', aprov: 'pi', cons: ['coord_acad', 'secretaria'], req: ['R03', 'R04', 'R10'], ind: ['4.1', '4.2'], pri: 'alta', etapa: 1, critico: true, risco: 'alto',
+  ABA(10, 'CORPO DOCENTE', { exec: 'pessoas', aprov: 'pi', cons: ['dir_acad', 'secretaria'], req: ['R03', 'R04', 'R10'], ind: ['4.1', '4.2'], pri: 'alta', etapa: 1, critico: true, risco: 'alto',
     desc: 'Todos os docentes da IES, cada um uma única vez: titulação, regime, vínculo, carga horária, cursos, admissão, plano de carreira e Lattes.',
     blocos: ['Lista de docentes (cada pessoa uma única vez)', 'Maior titulação e regime de trabalho, pelas listas padronizadas', 'Vínculo, carga horária semanal, cursos em que atua e data de admissão', 'Enquadramento no plano de carreira e link do Lattes', 'Conferir os quadros-resumo de titulação e regime', 'Lançar os totais no censo docente do sistema (Elegibilidade › Corpo docente)'],
     nota: 'o quadro "Requisitos legais" da aba só calcula para universidade ou centro universitário informados na IDENTIFICAÇÃO; para a transformação pleiteada, valem as frações do sistema (1/5 em tempo integral e 1/3 de mestres e doutores).' }),
-  ABA(11, 'COORDENADORES DE CURSO', { exec: 'coord_acad', aprov: 'dir_acad', cons: ['pessoas'], ind: ['4.5'],
+  ABA(11, 'COORDENADORES DE CURSO', { exec: 'dir_acad', aprov: 'dir_acad', cons: ['pessoas'], ind: ['4.5'],
     desc: 'Coordenadores de todos os cursos: titulação, regime, carga horária, tempo na coordenação e portaria de nomeação.',
     blocos: ['Coordenador(a) de cada curso, com modalidade', 'Titulação, regime e carga horária semanal', 'Tempo na coordenação e portaria de nomeação'] }),
-  ABA(12, 'TUTORES', { exec: 'ead', aprov: 'coord_acad', cons: ['pessoas'], ind: ['4.4'],
+  ABA(12, 'TUTORES', { exec: 'ead', aprov: 'dir_acad', cons: ['pessoas'], ind: ['4.4'],
     desc: 'Corpo de tutores da EaD: titulação, graduação, carga horária, modalidade, regime, vínculo e experiência.',
     blocos: ['Lista de tutores com titulação e graduação', 'Carga horária, modalidade, regime e vínculo', 'Experiência em tutoria e resumo do Lattes'] }),
   ABA(13, 'POLOS EAD', { exec: 'ead', aprov: 'pi', cons: ['secretaria'], req: ['R17'], ind: ['2.7', '5.13'], pessoal: false,
     desc: 'Polos de educação a distância: endereço, código e-MEC, situação, cursos, alunos, tutores e coordenação.',
     blocos: ['Polos próprios da Integra (ou registro expresso de que não há polos além da sede)', 'Situação, cursos ofertados e número de alunos por polo', 'Conferir o quadro-resumo'],
     nota: 'a atuação da Integra como polo de cursos de outra IES não entra aqui como polo da Integra.' }),
-  ABA(14, 'EQUIPE MULTIDISCIPLINAR', { exec: 'ead', aprov: 'coord_acad', cons: ['pessoas', 'ti'], ind: ['4.6', '2.6'],
+  ABA(14, 'EQUIPE MULTIDISCIPLINAR', { exec: 'ead', aprov: 'dir_acad', cons: ['pessoas', 'ti'], ind: ['4.6', '2.6'],
     desc: 'NEAD e equipe multidisciplinar: 16 funções pré-definidas por etapa (gestão, concepção, produção, disseminação), com as evidências do indicador.',
     blocos: ['Profissional indicado em cada uma das 16 funções (ou registro de função inexistente)', 'Formação, titulação, vínculo, regime e experiência de cada profissional', 'Conferir o quadro-resumo (pessoas distintas, áreas de formação, etapas)', 'Situação e localização das 7 evidências do indicador'] }),
   ABA(15, 'TÉCNICO-ADMINISTRATIVO', { exec: 'pessoas', aprov: 'dir_adm', ind: ['4.3'],
@@ -370,7 +373,7 @@ const cartoesPlanilha = [
 ];
 cartoesPlanilha.push(cartao('PLN-00', 'Planilha da visita · consolidar, revisar e entregar a versão final', {
   tipo: 'planilha', frente: 'Planilha geral da visita', ambiente: 'Planilha geral de recredenciamento (arquivo completo)', etapa: 3, prioridade: 'alta', critico: true,
-  executor: 'coord_acad', aprovador: 'pi', informados: ['dir_geral'], dependencias: cartoesPlanilha.map(c => c.id),
+  executor: 'dir_acad', aprovador: 'pi', informados: ['dir_geral'], dependencias: cartoesPlanilha.map(c => c.id),
   subtarefas: ['Conferir se as 18 abas estão aprovadas', 'Verificar títulos automáticos e fórmulas em todas as abas', 'Conferir coerência entre abas (docentes × coordenadores × tutores; cursos × matrículas)', 'Registrar a data da última atualização na aba IDENTIFICAÇÃO', 'Salvar a versão final no repositório privado e enviar a referência como evidência'],
   produto: 'Planilha geral da visita in loco, completa e revisada, no repositório privado', aceite: 'As 18 abas aprovadas; nenhuma fórmula com erro; dados coerentes entre abas e com o e-MEC.',
   descricao: 'Atividade de fechamento: depende das 18 abas. ' + LGPD,

@@ -159,14 +159,14 @@ test('5. Odontologia envia, validador devolve com justificativa, executor comple
   localStorage.m.clear();
   let odo = await sessao('coord_odo');
   const ID = 'CUR-ODO-ACA';
-  assert.equal(odo.get('cartoes', ID).aprovador, 'coord_acad');
+  assert.equal(odo.get('cartoes', ID).aprovador, 'dir_acad');
   await mov(odo, ID, 'fazer'); await mov(odo, ID, 'execucao');
   const ev = { id: 'EV-0001', v: 0, titulo: 'Relatório agregado fictício da clínica', origem: 'teste', periodo: '2026/2', versao: '1', classificacao: 'restrito', responsavel: 'coord_odo', situacao: 'enviada', indicadores: ['3.5'], requisitos: [], cursos: ['odo'], autorizados: [] };
   await odo.gravar([{ col: 'evidencias', rec: ev, acao: 'envio de evidência' }, { col: 'cartoes', rec: { ...odo.get('cartoes', ID), evidencias: ['EV-0001'] }, acao: 'evidência vinculada' }]);
   await mov(odo, ID, 'validacao');
   await assert.rejects(mov(odo, ID, 'concluido', { aceiteVerificado: true }), /aprovador/, 'executor não conclui');
 
-  let val = await sessao('coord_acad');
+  let val = await sessao('dir_acad');
   await assert.rejects(mov(val, ID, 'execucao'), /justificativa/, 'devolução sem justificativa é recusada');
   await val.gravar([{ col: 'evidencias', rec: { ...val.get('evidencias', 'EV-0001'), situacao: 'devolvida', parecer: { texto: 'Falta o período de supervisão.' } }, acao: 'devolver', detalhe: 'Falta o período de supervisão.' }]);
   await mov(val, ID, 'execucao', { justificativa: 'Falta o período de supervisão.' });
@@ -177,19 +177,19 @@ test('5. Odontologia envia, validador devolve com justificativa, executor comple
   await odo.gravar([{ col: 'evidencias', rec: { ...odo.get('evidencias', 'EV-0001'), situacao: 'enviada', versao: '2' }, acao: 'complementação', detalhe: 'Incluído o período de supervisão.' }]);
   await mov(odo, ID, 'validacao');
 
-  val = await sessao('coord_acad');
+  val = await sessao('dir_acad');
   await val.gravar([{ col: 'evidencias', rec: { ...val.get('evidencias', 'EV-0001'), situacao: 'aceita' }, acao: 'aceitar', detalhe: 'Conferido.' }]);
   await assert.rejects(mov(val, ID, 'concluido', {}), /critério de aceite/);
   await mov(val, ID, 'concluido', { aceiteVerificado: true });
 
   // recarga: novas sessões leem o mesmo armazenamento
-  for (const quem of ['coord_odo', 'coord_acad']) {
+  for (const quem of ['coord_odo', 'dir_acad']) {
     const s = await sessao(quem);
     assert.equal(s.get('cartoes', ID).fase, 'concluido'); assert.equal(s.get('evidencias', 'EV-0001').situacao, 'aceita');
     const acoes = s.historicoDe('cartoes', ID).map(h => h.acao);
     for (const a of ['envio', 'devolucao', 'aprovacao']) assert.ok(acoes.includes(a), `histórico de ${quem} contém ${a}`);
     assert.ok(s.historicoDe('cartoes', ID).some(h => /período de supervisão/.test(h.detalhe)), 'justificativa da devolução preservada');
-    assert.deepEqual([...new Set(s.historicoDe('evidencias', 'EV-0001').map(h => h.quem))].sort(), ['coord_acad', 'coord_odo']);
+    assert.deepEqual([...new Set(s.historicoDe('evidencias', 'EV-0001').map(h => h.quem))].sort(), ['coord_odo', 'dir_acad']);
   }
   // concluir não gerou nota
   assert.equal((await sessao('pi')).get('indicadores', '3.5').nota, null);
@@ -203,7 +203,7 @@ test('5b. usuário sem autorização não altera a nota nem lê o anexo restrito
   }
   const s = await sessao('pi'), ev = s.get('evidencias', 'EV-0001'), cart = s.lista('cartoes').filter(c => c.evidencias.includes(ev.id));
   assert.equal(podeLerEvidencia(perfil('coord_odo'), ev, cart), true, 'responsável lê');
-  assert.equal(podeLerEvidencia(perfil('coord_acad'), ev, cart), true, 'gestor/aprovador lê');
+  assert.equal(podeLerEvidencia(perfil('dir_acad'), ev, cart), true, 'gestor/aprovador lê');
   assert.equal(podeLerEvidencia(perfil('coord_enf'), ev, cart), false, 'outra coordenação não lê');
   assert.equal(podeLerEvidencia(perfil('rep_discente'), ev, cart), false, 'leitor não lê');
   assert.equal(podeLerEvidencia(perfil('admin_inst'), ev, cart), true, 'superadministrador lê tudo'); assert.equal(podeLerEvidencia(perfil('admin_inst'), { ...ev, classificacao: 'sigiloso' }, cart), true, 'inclusive sigiloso');
@@ -223,8 +223,8 @@ test('5c. entrega crítica: executor e validador distintos (regra configurável)
   assert.match(validarMovimento(c, 'concluido', p('pi'), { segregacaoCriticos: true }, { aceiteVerificado: true }).erro, /distintas/);
   assert.equal(validarMovimento(c, 'concluido', p('pi'), { segregacaoCriticos: false }, { aceiteVerificado: true }).ok, true);
   assert.equal(podeGravar(p('pi'), 'cartoes', c, { ...c, fase: 'concluido' }, { segregacaoCriticos: true }).ok, false, 'a gravação direta também é negada');
-  const plan = { ...c, fase: 'planejar', critico: false, executor: 'coord_odo', aprovador: 'coord_acad' };
-  assert.match(validarMovimento(plan, 'concluido', p('coord_acad'), {}, { aceiteVerificado: true }).erro, /Em validação/);
+  const plan = { ...c, fase: 'planejar', critico: false, executor: 'coord_odo', aprovador: 'dir_acad' };
+  assert.match(validarMovimento(plan, 'concluido', p('dir_acad'), {}, { aceiteVerificado: true }).erro, /Em validação/);
   assert.match(validarMovimento(plan, 'execucao', p('coord_odo'), {}).erro, /uma etapa/);
   assert.match(validarMovimento({ ...plan, fase: 'execucao', bloqueio: { motivo: 'x' } }, 'validacao', p('coord_odo'), {}).erro, /bloqueado/i);
   assert.deepEqual(destinosPossiveis(plan, p('rep_discente'), {}), []);
@@ -234,7 +234,7 @@ test('5c. entrega crítica: executor e validador distintos (regra configurável)
 // ============================================================ 6. Edição concorrente e atomicidade
 test('6. edição concorrente: a segunda gravação sobre a mesma versão é recusada e nada parcial é gravado', async () => {
   localStorage.m.clear();
-  const a = await sessao('coord_acad'), b = await sessao('pi');
+  const a = await sessao('dir_acad'), b = await sessao('pi');
   const ca = a.get('cartoes', 'PEN-MARCA'), cb = b.get('cartoes', 'PEN-MARCA');
   await a.gravar([{ col: 'cartoes', rec: { ...ca, titulo: 'Título da pessoa A' }, acao: 'edição' }]);
   const nHist = (await sessao('pi')).historico.length;
@@ -257,14 +257,14 @@ test('6b. dados locais ilegíveis são preservados em cópia e a base é recarre
 // ============================================================ 7. Exportação e restauração
 test('7. exportar e restaurar não duplica registros; arquivo inválido é recusado', async () => {
   localStorage.m.clear();
-  const a = await sessao('coord_acad');
+  const a = await sessao('pi');
   await a.gravar([{ col: 'cartoes', rec: { ...a.get('cartoes', 'PEN-MARCA'), titulo: 'Alterado antes de exportar' }, acao: 'edição' }]);
   const arq = JSON.parse(JSON.stringify(a.exportar()));
   const cont = s => Object.fromEntries(['cartoes', 'indicadores', 'requisitos', 'cursos', 'fontes', 'perfis', 'evidencias', 'metas', 'config'].map(c => [c, s.lista(c).length]));
   const r1 = await a.restaurar(arq);
   assert.equal(r1.inseridosOuAtualizados, 0, 'restaurar sobre a mesma base não muda nada'); assert.deepEqual(cont(a), cont(await sessao('pi')));
   localStorage.m.clear(); // navegador "novo"
-  const b = await sessao('coord_acad'), antes = cont(b);
+  const b = await sessao('pi'), antes = cont(b);
   const r2 = await b.restaurar(arq);
   assert.equal(r2.inseridosOuAtualizados, 1); assert.deepEqual(cont(b), antes, 'mesma quantidade: nada duplicado');
   assert.equal(b.get('cartoes', 'PEN-MARCA').titulo, 'Alterado antes de exportar');
@@ -306,11 +306,11 @@ test('9. Hoje: poucos itens, em ordem de urgência, cada um com uma ação recom
   assert.equal(R.itensHoje(odo, e, '2027-03-01')[0].grupo, 'vencido');
   // ordem: vencido → devolvido → validar → prazo → a começar
   const c = id => e.cartoes.find(k => k.id === id);
-  Object.assign(c('PEN-DESIGNACOES'), { prazoInterno: '2026-11-01' });                                   // vencido (executor coord_acad)
+  Object.assign(c('PEN-DESIGNACOES'), { prazoInterno: '2026-11-01' });                                   // vencido (executor dir_acad)
   Object.assign(c('SIM-INTERNO'), { fase: 'execucao', prazoInterno: '2027-06-01', decisoes: [{ tipo: 'devolução', texto: 'faltou o anexo' }] }); // devolvido
-  Object.assign(c('CUR-ODO-ACA'), { fase: 'validacao' });                                                // aguardando coord_acad
+  Object.assign(c('CUR-ODO-ACA'), { fase: 'validacao' });                                                // aguardando dir_acad
   Object.assign(c('FRT-1B'), { prazoInterno: '2026-12-05' });                                            // prazo próximo
-  const acad = R.itensHoje(perfilDe('coord_acad'), e, '2026-12-02'), g = acad.map(i => i.grupo);
+  const acad = R.itensHoje(perfilDe('dir_acad'), e, '2026-12-02'), g = acad.map(i => i.grupo);
   assert.deepEqual(g.slice(0, 4), ['vencido', 'devolvido', 'validar', 'prazo']);
   assert.deepEqual(acad.slice(0, 4).map(i => i.acao.rotulo), ['Enviar evidência', 'Corrigir e reenviar', 'Validar', 'Enviar evidência']);
   assert.match(acad[1].motivo, /faltou o anexo/); assert.equal(new Set(acad.map(i => i.id)).size, acad.length, 'cada tarefa aparece uma vez');
@@ -319,7 +319,7 @@ test('9. Hoje: poucos itens, em ordem de urgência, cada um com uma ação recom
 });
 
 test('9b. automações de fluxo: iniciam e enviam, nunca concluem nem dão nota', () => {
-  const c = { id: 'X', fase: 'planejar', bloqueio: null, aprovador: 'coord_acad', evidencias: [], subtarefas: [{ t: 'a', ok: true }, { t: 'b', ok: false }] };
+  const c = { id: 'X', fase: 'planejar', bloqueio: null, aprovador: 'dir_acad', evidencias: [], subtarefas: [{ t: 'a', ok: true }, { t: 'b', ok: false }] };
   assert.deepEqual(R.autoAposEvidencia(c).fase, 'execucao'); assert.equal(R.autoAposEvidencia({ ...c, fase: 'fazer' }).fase, 'execucao');
   assert.equal(R.autoAposEvidencia({ ...c, fase: 'execucao' }), null); assert.equal(R.autoAposEvidencia({ ...c, bloqueio: { motivo: 'x' } }), null);
   const ex = { ...c, fase: 'execucao', evidencias: ['EV-1'] };
@@ -356,7 +356,7 @@ test('9d. recomendações sempre claras: projeto, cada tela e cada indicador', (
   assert.match(R.proximosPassos(e, INDICADORES_2017, VERSAO_IAIE)[0].texto, /impedimento R08/, 'impedimento regulatório vem antes de tudo');
   const e2 = estadoBase();
   for (const aba of ['painel', 'elegibilidade', 'indicadores', 'cursos', 'kanban', 'evidencias', 'agenda', 'relatorios', 'admin']) {
-    const r = R.recomendacaoDaTela(aba, e2, perfilDe('coord_acad'), '2026-12-02', INDICADORES_2017, VERSAO_IAIE);
+    const r = R.recomendacaoDaTela(aba, e2, perfilDe('dir_acad'), '2026-12-02', INDICADORES_2017, VERSAO_IAIE);
     assert.ok(r && r.texto && r.motivo, `${aba} tem recomendação com motivo`);
   }
   const i41 = INDICADORES_2017.find(i => i.codigo === '4.1'), est = n => ({ id: '4.1', nota: n, aplicabilidade: { status: 'aplicavel' } });
@@ -405,11 +405,11 @@ test('10. checklist geral: começa em 0%, lê as outras telas e só chega a 100%
   assert.equal(g('visita').total, 10, 'sem tipo de visita: marcos + lista comum'); e.agenda.feitos['comum:0'] = { por: 'pi' }; assert.equal(g('visita').feitos, 1);
   e.agenda.marcos.visita.tipo = 'virtual'; assert.equal(g('visita').total, 10 + e.agenda.checklists.virtual.length, 'a lista do tipo designado entra sozinha');
   // itens próprios e blocos por tela
-  e.checklist.itens.push({ id: '1', titulo: 'Item fictício', quem: 'coord_acad', feito: true }); assert.equal(g('proprios').pct, 100);
+  e.checklist.itens.push({ id: '1', titulo: 'Item fictício', quem: 'dir_acad', feito: true }); assert.equal(g('proprios').pct, 100);
   const fim = CK.montarChecklist(e, INDICADORES_2017, VERSAO_IAIE);
   assert.ok(fim.pct > 0 && fim.pct < 100); assert.equal(CK.blocoDaTela('elegibilidade', fim).total, 17); assert.equal(CK.blocoDaTela('indicadores', fim, { eixo: '3' }).total, 12); assert.equal(CK.blocoDaTela('indicadores', fim).total, 50); assert.equal(CK.blocoDaTela('hoje', fim), null);
   const meu = CK.progressoDe('pi', fim); assert.ok(meu.total > 0 && meu.feitos <= meu.total);
-  assert.ok(R.recomendacaoDaTela('checklist', e, perfilDe('coord_acad'), '2026-12-02', INDICADORES_2017, VERSAO_IAIE).texto.startsWith('Tratar: R08'), 'impedimento vem primeiro na recomendação');
+  assert.ok(R.recomendacaoDaTela('checklist', e, perfilDe('dir_acad'), '2026-12-02', INDICADORES_2017, VERSAO_IAIE).texto.startsWith('Tratar: R08'), 'impedimento vem primeiro na recomendação');
   // a porcentagem não mexe em nota, requisito ou simulação
   assert.equal(simular(INDICADORES_2017, estadoCk().indicadores, VERSAO_IAIE).ciContinuo, null);
 });
@@ -445,7 +445,7 @@ test('12. Direção Acadêmica e administrador aprovam qualquer entrega; os dema
   const F = await import('../js/logic/fluxo.js'); const b = baseInicial(), per = id => b.perfis.find(x => x.id === id), regras = { segregacaoCriticos: true };
   const c = { ...b.cartoes.find(x => x.id === 'PLN-17'), fase: 'validacao' }; assert.equal(c.aprovador, 'dir_geral');
   const pode = id => F.validarMovimento(c, 'concluido', per(id), regras, { aceiteVerificado: true }).ok;
-  assert.deepEqual(['dir_geral', 'dir_acad', 'admin_inst', 'coord_acad', 'dir_adm', 'cpa'].map(pode), [true, true, true, false, false, false]);
+  assert.deepEqual(['dir_geral', 'dir_acad', 'admin_inst', 'dir_adm', 'cpa'].map(pode), [true, true, true, false, false]);
   for (const id of ['dir_acad', 'admin_inst']) { assert.equal(F.podeGravar(per(id), 'cartoes', c, { ...c, fase: 'concluido' }, regras).ok, true); assert.equal(F.podeLerEvidencia(per(id), { id: 'E', classificacao: 'sigiloso', autorizados: [] }, []), true); }
   assert.equal(F.podeGravar(per('dir_adm'), 'cartoes', c, { ...c, fase: 'concluido' }, regras).ok, false);
   const crit = { ...c, critico: true, executor: 'dir_acad' }; assert.equal(F.validarMovimento(crit, 'concluido', per('dir_acad'), regras, { aceiteVerificado: true }).ok, false, 'segregação continua valendo');

@@ -8,7 +8,7 @@ const CARTAO = {
   id: 'PLN-05', titulo: 'Planilha da visita: preencher a aba "HISTÓRICO"', descricao: 'Contato: maria@exemplo.invalid, CPF 123.456.789-09, tel (64) 99999-1234.',
   produto: 'Planilha preenchida', aceite: 'Conferida com o sistema de origem', subtarefas: [{ t: 'Conferir os totais', ok: true }, { t: 'Salvar no repositório privado', ok: false }],
   indicadores: ['3.5', '4.1'], requisitos: ['R05'],
-  executor: 'secretaria', aprovador: 'coord_acad', evidencias: ['EV-SEGREDO'], comentarios: [{ texto: 'COMENTARIO-PROIBIDO' }], decisoes: [{ texto: 'DECISAO-PROIBIDA' }], bloqueio: { motivo: 'BLOQUEIO-PROIBIDO' },
+  executor: 'secretaria', aprovador: 'dir_acad', evidencias: ['EV-SEGREDO'], comentarios: [{ texto: 'COMENTARIO-PROIBIDO' }], decisoes: [{ texto: 'DECISAO-PROIBIDA' }], bloqueio: { motivo: 'BLOQUEIO-PROIBIDO' },
 };
 
 function montar({ chave = true, getUser = { user: { id: 'u1' } }, reservar = { data: 7, error: null }, cartao = CARTAO, modelo, rpcs = [] } = {}) {
@@ -60,7 +60,7 @@ test('campos proibidos nunca chegam ao modelo; CPF, e-mail e telefone são remov
   const { deps, chamadas } = montar();
   const r = await tratar(pedir(ok), deps); assert.equal(r.status, 200);
   const enviado = JSON.stringify(chamadas.modelo[0]);
-  for (const proibido of ['EV-SEGREDO', 'COMENTARIO-PROIBIDO', 'DECISAO-PROIBIDA', 'BLOQUEIO-PROIBIDO', 'secretaria', 'coord_acad', 'maria@exemplo', '123.456.789-09', '99999-1234']) assert.ok(!enviado.includes(proibido), proibido + ' vazou');
+  for (const proibido of ['EV-SEGREDO', 'COMENTARIO-PROIBIDO', 'DECISAO-PROIBIDA', 'BLOQUEIO-PROIBIDO', 'secretaria', 'dir_acad', 'maria@exemplo', '123.456.789-09', '99999-1234']) assert.ok(!enviado.includes(proibido), proibido + ' vazou');
   for (const permitido of ['PLN-05', 'Planilha preenchida', 'Conferida com o sistema de origem', 'Conferir os totais', 'feita\\": true', '3.5', 'R05']) assert.ok(enviado.includes(permitido), permitido + ' faltou');
   assert.match(enviado, /<tarefa>/); assert.deepEqual(chamadas.tabelas, ['registros']);
 });

@@ -1,7 +1,7 @@
 // Monta os e-mails de lembrete. Módulo puro (Deno e Node). Só entram: código e título da tarefa do próprio cargo,
 // contagens e links. Nunca: comentários, decisões, justificativas, nomes de pessoas, anexos, nem título de evidência.
 export const BASE = 'https://sidiao-collab.github.io/integra-centro-universitario/';
-export const CARGOS_RESUMO = ['dir_geral', 'dir_acad', 'coord_acad', 'pi'];
+export const CARGOS_RESUMO = ['dir_geral', 'dir_acad', 'pi'];
 const MAXIMO = 3;
 const ROTULO = { vencido: 'Vencido', devolvido: 'Devolvido para você', validar: 'Aguardando sua validação', confirmar: 'Pronto para você confirmar', prazo: 'Prazo próximo', documento: 'Documento a vencer' };
 

@@ -69,7 +69,7 @@ export class BackendLocal {
     this.canal?.addEventListener('message', cb);
     globalThis.addEventListener?.('storage', e => { if (e.key === CHAVE) cb(); });
   }
-  async usuario() { return { perfilId: sessionStorage.getItem(CHAVE_PERFIL) || 'coord_acad', email: null }; }
+  async usuario() { return { perfilId: sessionStorage.getItem(CHAVE_PERFIL) || 'pi', email: null }; }
   definirPerfil(id) { sessionStorage.setItem(CHAVE_PERFIL, id); }
   async reiniciar() { localStorage.removeItem(CHAVE); this.canal?.postMessage('mudou'); }
 }

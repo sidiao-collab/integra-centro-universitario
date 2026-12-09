@@ -9,7 +9,7 @@ import { baseInicial } from '../data/seed.js';
 
 const sql = f => readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8');
 const db = new PGlite();
-const U = { admin: '00000000-0000-4000-8000-000000000001', acad: '00000000-0000-4000-8000-000000000002', odo: '00000000-0000-4000-8000-000000000003', enf: '00000000-0000-4000-8000-000000000004', leitor: '00000000-0000-4000-8000-000000000005', fora: '00000000-0000-4000-8000-000000000006', pi: '00000000-0000-4000-8000-000000000007' };
+const U = { admin: '00000000-0000-4000-8000-000000000001', acad: '00000000-0000-4000-8000-000000000002', odo: '00000000-0000-4000-8000-000000000003', enf: '00000000-0000-4000-8000-000000000004', leitor: '00000000-0000-4000-8000-000000000005', fora: '00000000-0000-4000-8000-000000000006', pi: '00000000-0000-4000-8000-000000000007', aux: '00000000-0000-4000-8000-000000000008' };
 const P = 'integra-cu';
 
 await db.exec(`
@@ -30,7 +30,7 @@ await db.exec(`
   insert into auth.users (id, email) values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
   insert into public.membros (projeto, user_id, perfil_id, papel, cursos) values
-    ('${P}', '${U.admin}', 'admin_inst', 'admin', '{*}'), ('${P}', '${U.acad}', 'coord_acad', 'gestor', '{*}'), ('${P}', '${U.pi}', 'pi', 'gestor', '{*}'),
+    ('${P}', '${U.admin}', 'admin_inst', 'admin', '{*}'), ('${P}', '${U.acad}', 'dir_acad', 'gestor', '{*}'), ('${P}', '${U.pi}', 'pi', 'gestor', '{*}'), ('${P}', '${U.aux}', 'gestor_aux', 'gestor', '{*}'),
     ('${P}', '${U.odo}', 'coord_odo', 'executor', '{odo}'), ('${P}', '${U.enf}', 'coord_enf', 'executor', '{enf}'), ('${P}', '${U.leitor}', 'rep_discente', 'leitor', '{}');
 `);
 
@@ -83,7 +83,7 @@ test('SQL 3. duas contas: envio, devolução com justificativa, complementação
   assert.equal((await ler(U.odo, 'cartoes', ID)).dados.fase, 'concluido');
   for (const u of [U.odo, U.acad]) {
     const h = (await como(u, () => db.query(`select perfil_id, acao, detalhe from public.historico where projeto=$1 and col='cartoes' and alvo=$2 order by seq`, [P, ID]))).rows;
-    assert.equal(h.length, 7, 'carga inicial + 6 mudanças'); assert.ok(h.some(x => /período de supervisão/.test(x.detalhe))); assert.deepEqual([...new Set(h.map(x => x.perfil_id))].sort(), ['admin_inst', 'coord_acad', 'coord_odo']);
+    assert.equal(h.length, 7, 'carga inicial + 6 mudanças'); assert.ok(h.some(x => /período de supervisão/.test(x.detalhe))); assert.deepEqual([...new Set(h.map(x => x.perfil_id))].sort(), ['admin_inst', 'coord_odo', 'dir_acad']);
   }
   assert.equal((await ler(U.acad, 'indicadores', '3.5')).dados.nota, null, 'concluir não atribui nota');
 });
@@ -126,7 +126,7 @@ test('SQL 6. regras de etapa valem para todos: crítico exige pessoas distintas;
   await lote(U.pi, [op('cartoes', { ...c.dados, fase: 'validacao', aprovador: 'pi' }, c.versao)]); // gestor pode redesignar…
   const c2 = await ler(U.pi, 'cartoes', 'CUR-DIR-REG');
   await assert.rejects(lote(U.pi, [op('cartoes', { ...c2.dados, fase: 'concluido' }, c2.versao)]), /pessoas distintas/, '…mas não conclui a própria entrega crítica');
-  await assert.rejects(lote(U.acad, [op('cartoes', { ...c2.dados, fase: 'concluido' }, c2.versao)]), /Somente o aprovador designado/);
+  await assert.rejects(lote(U.aux, [op('cartoes', { ...c2.dados, fase: 'concluido' }, c2.versao)]), /Somente o aprovador designado/);
   await assert.rejects(lote(U.acad, [op('cartoes', { id: 'CAR-9999', titulo: 'nasce pronto', fase: 'concluido' }, 0)]), /não nasce concluído/);
   await assert.rejects(lote(U.acad, [op('cartoes', { id: 'id inválido!', titulo: 'x' }, 0)]), /Identificador inválido/);
   await assert.rejects(lote(U.acad, [op('tabela_estranha', { id: 'x' }, 0)]), /Coleção inválida/);
@@ -196,7 +196,7 @@ test('SQL 9. Direção Acadêmica e administrador concluem entrega de outro apro
   for (const [id, quem] of [['PLN-17', DA], ['PLN-16', U.admin]]) {
     let c = await ler(U.acad, 'cartoes', id); assert.notEqual(c.dados.aprovador, 'dir_acad');
     await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'validacao' }, c.versao, 'envio à validação')]); c = await ler(U.acad, 'cartoes', id);
-    await assert.rejects(lote(U.acad, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]), /aprovador designado ou a Direção Acadêmica/);
+    await assert.rejects(lote(U.aux, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]), /aprovador designado ou a Direção Acadêmica/);
     await lote(quem, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]); assert.equal((await ler(U.acad, 'cartoes', id)).dados.fase, 'concluido');
   }
 });
@@ -254,7 +254,7 @@ test('SQL 12. lembretes: cada pessoa liga e desliga o seu; só o papel de servi�
 });
 
 test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas certas, nunca para quem agiu; texto some após o envio; fila fechada', async () => {
-  const CARD = { id: 'AV-1', titulo: 'Cartão de aviso', fase: 'execucao', executor: 'coord_odo', aprovador: 'coord_acad', informados: ['pi'], consultados: [], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, cursos: ['odo'] };
+  const CARD = { id: 'AV-1', titulo: 'Cartão de aviso', fase: 'execucao', executor: 'coord_odo', aprovador: 'dir_acad', informados: ['pi'], consultados: [], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, cursos: ['odo'] };
   await db.exec('delete from public.avisos_fila');
   await lote(U.admin, [op('cartoes', CARD, 0, 'criação')]);
   assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0, 'criar cartão não avisa ninguém (cargas em massa não inundam)');
@@ -262,19 +262,19 @@ test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas cert
   const dest = e => e.destinos.map(d => `${d.perfil}:${d.papel}`).sort();
 
   await mover(U.odo, 'AV-1', 'validacao');
-  let f = await fila(); assert.deepEqual(f.map(e => e.tipo), ['envio']); assert.deepEqual(dest(f[0]), ['coord_acad:aprovador']); assert.equal(f[0].ator, 'coord_odo'); assert.equal(f[0].dados.titulo, 'Cartão de aviso');
+  let f = await fila(); assert.deepEqual(f.map(e => e.tipo), ['envio']); assert.deepEqual(dest(f[0]), ['dir_acad:aprovador']); assert.equal(f[0].ator, 'coord_odo'); assert.equal(f[0].dados.titulo, 'Cartão de aviso');
 
   let c = await ler(U.acad, 'cartoes', 'AV-1');
-  await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'execucao', decisoes: [{ tipo: 'devolução', texto: 'Falta o anexo', quem: 'coord_acad', quando: '2026-12-09T10:00:00Z' }] }, c.versao, 'devolução')]);
+  await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'execucao', decisoes: [{ tipo: 'devolução', texto: 'Falta o anexo', quem: 'dir_acad', quando: '2026-12-09T10:00:00Z' }] }, c.versao, 'devolução')]);
   f = await fila(); assert.equal(f.at(-1).tipo, 'devolucao'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:executor']); assert.equal(f.at(-1).dados.texto, 'Falta o anexo');
 
   c = await ler(U.odo, 'cartoes', 'AV-1');
   await lote(U.odo, [op('cartoes', { ...c.dados, comentarios: [{ texto: 'Anexei o relatório', quem: 'coord_odo', quando: '2026-12-09T11:00:00Z' }] }, c.versao, 'comentário')]);
-  f = await fila(); assert.equal(f.at(-1).tipo, 'comentario'); assert.deepEqual(dest(f.at(-1)), ['coord_acad:aprovador', 'pi:informado']); assert.equal(f.at(-1).dados.texto, 'Anexei o relatório');
+  f = await fila(); assert.equal(f.at(-1).tipo, 'comentario'); assert.deepEqual(dest(f.at(-1)), ['dir_acad:aprovador', 'pi:informado']); assert.equal(f.at(-1).dados.texto, 'Anexei o relatório');
 
   c = await ler(U.odo, 'cartoes', 'AV-1');
   await lote(U.odo, [op('cartoes', { ...c.dados, bloqueio: { motivo: 'Aguardando a Secretaria' } }, c.versao, 'bloqueio')]);
-  f = await fila(); assert.equal(f.at(-1).tipo, 'bloqueio'); assert.deepEqual(dest(f.at(-1)), ['coord_acad:aprovador']);
+  f = await fila(); assert.equal(f.at(-1).tipo, 'bloqueio'); assert.deepEqual(dest(f.at(-1)), ['dir_acad:aprovador']);
 
   const antes = f.length; c = await ler(U.acad, 'cartoes', 'AV-1');
   await lote(U.acad, [op('cartoes', { ...c.dados, prazoInterno: '2026-12-30' }, c.versao, 'prazo')]);
@@ -286,7 +286,7 @@ test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas cert
   const pend = (await db.query('select * from public.avisos_pendentes(100)')).rows;
   const env = pend.find(e => e.tipo === 'evidencia_enviada'); assert.deepEqual(env.destinos.map(d => d.perfil), ['dir_acad']); assert.ok(!JSON.stringify(env).includes('Segredo do título'), 'o título da evidência não vai para a fila');
   const ev = await ler(U.acad, 'evidencias', 'EV-AV1');
-  await lote(U.acad, [op('evidencias', { ...ev.dados, situacao: 'devolvida', parecer: { texto: 'Faltou a assinatura', por: 'coord_acad', em: '2026-12-09' } }, ev.versao, 'devolver')]);
+  await lote(U.acad, [op('evidencias', { ...ev.dados, situacao: 'devolvida', parecer: { texto: 'Faltou a assinatura', por: 'dir_acad', em: '2026-12-09' } }, ev.versao, 'devolver')]);
   f = await fila(); assert.equal(f.at(-1).tipo, 'evidencia_devolvida'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:responsavel']); assert.equal(f.at(-1).dados.texto, 'Faltou a assinatura');
 
   // envio: o texto digitado é apagado; falha repetida desiste na terceira tentativa
@@ -298,4 +298,32 @@ test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas cert
 
   for (const q of ['select * from public.avisos_fila', 'select * from public.avisos_pendentes(10)', 'select public.avisos_concluir(1, true, null)']) await assert.rejects(como(U.odo, () => db.query(q)), /permission denied/);
   assert.equal((await db.query(`select has_function_privilege('service_role', 'public.avisos_pendentes(integer)', 'execute') as p`)).rows[0].p, true);
+});
+
+test('SQL 14. 0008: a função coord_acad é extinta nos dados já gravados, sem avisos e sem mexer no texto antigo; idempotente', async () => {
+  const velho = (id, o) => ({ id, titulo: id, fase: 'execucao', executor: 'x', aprovador: 'y', consultados: [], informados: [], comentarios: [{ texto: 'coord_acad', quem: 'coord_acad' }], decisoes: [], evidencias: [], bloqueio: null, ...o });
+  await db.exec('delete from public.avisos_fila');
+  const ins = (col, id, dados) => db.query(`insert into public.registros (projeto, col, id, dados) values ($1, $2, $3, $4::jsonb)`, [P, col, id, JSON.stringify(dados)]);
+  await ins('cartoes', 'OLD-1', velho('OLD-1', { executor: 'coord_acad', aprovador: 'dir_acad', consultados: ['coord_acad', 'cpa'], informados: ['pi', 'coord_acad'] }));
+  await ins('cartoes', 'OLD-2', velho('OLD-2', { executor: 'cpa', aprovador: 'coord_acad', informados: ['coord_acad', 'pi'] }));
+  await ins('cartoes', 'OLD-3', velho('OLD-3', { executor: 'cpa', aprovador: 'dir_geral' }));
+  await ins('metas', 'M-OLD', { id: 'M-OLD', responsavel: 'coord_acad' }); await ins('perfis', 'coord_acad', { id: 'coord_acad', cargo: 'Coordenação Acadêmica' });
+  await db.exec(sql('0008_extingue_coord_acad.sql'));
+  const g = async id => (await db.query(`select dados, versao from public.registros where col='cartoes' and id=$1`, [id])).rows[0];
+  const a = (await g('OLD-1')).dados, b = (await g('OLD-2')).dados, c = await g('OLD-3');
+  assert.deepEqual([a.executor, a.aprovador, a.consultados, a.informados], ['dir_acad', 'dir_geral', ['cpa'], ['pi']], 'executor e aprovador distintos; sem repetir');
+  assert.deepEqual([b.executor, b.aprovador, b.informados], ['cpa', 'dir_acad', ['pi']]);
+  assert.equal(c.versao, 1, 'cartão sem coord_acad não é tocado'); assert.equal(a.comentarios[0].quem, 'coord_acad', 'texto antigo preservado');
+  assert.equal((await db.query(`select dados->>'responsavel' r from public.registros where col='metas' and id='M-OLD'`)).rows[0].r, 'dir_acad');
+  assert.equal((await db.query(`select count(*)::int n from public.registros where col='perfis' and id='coord_acad'`)).rows[0].n, 0);
+  assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0, 'a migração não gera avisos');
+  assert.equal((await db.query(`select tgenabled from pg_trigger where tgname='registros_avisos'`)).rows[0].tgenabled, 'O', 'gatilho religado');
+  assert.equal((await db.query(`select count(*)::int n from public.historico where acao='cargo extinto'`)).rows[0].n, 2);
+  const v = (await g('OLD-1')).versao; await db.exec(sql('0008_extingue_coord_acad.sql')); assert.equal((await g('OLD-1')).versao, v, 'segunda execução não muda nada');
+});
+
+test('SQL 15. 0009: o cargo Direção de Operações nasce como validador de escopo total e a migração é idempotente', async () => {
+  await db.exec(sql('0009_dir_operacoes.sql')); await db.exec(sql('0009_dir_operacoes.sql'));
+  const r = (await db.query(`select dados, versao from public.registros where col='perfis' and id='dir_op'`)).rows;
+  assert.equal(r.length, 1); assert.deepEqual([r[0].dados.papel, r[0].dados.cursos, r[0].dados.cargo, r[0].versao], ['validador', ['*'], 'Direção de Operações', 1]);
 });

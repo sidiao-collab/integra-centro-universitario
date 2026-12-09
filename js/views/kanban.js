@@ -169,7 +169,7 @@ function novoId(app) {
 
 function editarCartao(app, c, aoSalvar) {
   const novo = !c, campos = camposCartao(app);
-  const base = c || { fase: 'planejar', tipo: 'acao', prioridade: 'media', risco: 'medio', executor: app.perfil().id, aprovador: 'coord_acad', consultados: [], informados: [], requisitos: [], indicadores: [], cursos: [], dependencias: [], origemPrazo: 'definido pela Coordenação Acadêmica' };
+  const base = c || { fase: 'planejar', tipo: 'acao', prioridade: 'media', risco: 'medio', executor: app.perfil().id, aprovador: 'dir_acad', consultados: [], informados: [], requisitos: [], indicadores: [], cursos: [], dependencias: [], origemPrazo: 'definido pela Coordenação Acadêmica' };
   dialogoForm({ titulo: novo ? 'Novo cartão' : `${c.id} · editar`, campos, valores: base, largo: true, enviar: novo ? 'Criar cartão' : 'Gravar alterações', async aoEnviar(v) {
     if (v.critico && v.executor === v.aprovador && app.store.cfg('meta').regras.segregacaoCriticos !== false) throw new Error('Entrega crítica: escolha aprovador diferente do executor.');
     const atual = novo ? null : app.store.get('cartoes', c.id);

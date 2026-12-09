@@ -69,7 +69,7 @@ await caso('painel: cada número abre a lista filtrada; contador dos oito começ
 const ID = 'CUR-ODO-ACA';
 await caso('duas contas: Odontologia envia evidência; validador devolve; executor complementa; validador aprova', async () => {
   await A.goto(BASE + '#/kanban?curso=odo'); await B.goto(BASE + '#/kanban?curso=odo');
-  await como(A, 'coord_odo'); await como(B, 'coord_acad');
+  await como(A, 'coord_odo'); await como(B, 'dir_acad');
   await moverPeloMenu(A, ID, 'fazer'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'fazer', ID);
   await moverPeloMenu(A, ID, 'execucao'); await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', ID);
   await A.locator(`.cartao[data-id="${ID}"] .cartao-titulo`).click();
@@ -120,7 +120,7 @@ await caso('após recarga, o histórico aparece para as duas contas', async () =
     await pg.evaluate(i => globalThis.__app.abrirCartao(i), ID);
     await pg.locator('dialog[open] details:has-text("Histórico de mudanças") summary').click();
     const h = await pg.locator('dialog[open] details:has-text("Histórico de mudanças")').innerText();
-    for (const t of ['envio à validação', 'devolução', 'aprovação', 'Falta informar o período de supervisão', 'Coordenação de Odontologia', 'Coordenação Acadêmica']) assert.ok(h.includes(t), 'histórico contém: ' + t);
+    for (const t of ['envio à validação', 'devolução', 'aprovação', 'Falta informar o período de supervisão', 'Coordenação de Odontologia', 'Direção Acadêmica']) assert.ok(h.includes(t), 'histórico contém: ' + t);
     await fecharDialogos(pg);
   }
   assert.match(await A.locator('select[data-ac="trocar-perfil"]').inputValue(), /coord_odo/, 'o perfil de cada aba é mantido na recarga');
@@ -141,7 +141,7 @@ await caso('usuário sem autorização não altera a nota nem acessa a evidênci
 });
 
 await caso('edição concorrente: a segunda pessoa é avisada e nada é sobrescrito', async () => {
-  await como(A, 'pi'); await como(B, 'coord_acad');
+  await como(A, 'pi'); await como(B, 'dir_acad');
   for (const pg of [A, B]) { await pg.goto(BASE + '#/kanban?tipo=pendencia'); await pg.waitForSelector('.cartao'); await pg.evaluate(() => globalThis.__app.abrirCartao('PEN-MARCA')); await pg.locator('dialog[open] button[data-ak="editar"]').click(); }
   await A.locator('dialog[open] [name=titulo]').fill('Título gravado pela pessoa A'); await enviarForm(A);
   await A.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PEN-MARCA').titulo === 'Título gravado pela pessoa A');
@@ -214,7 +214,7 @@ await caso('contraste: textos e estados com razão ≥ 4,5:1; estado nunca só p
 });
 
 await caso('impressão A4: relatório executivo, dossiê, coordenação e pauta geram PDF sem a navegação', async () => {
-  await como(A, 'coord_acad');
+  await como(A, 'pi');
   try {
   await A.emulateMedia({ media: 'print' });
   for (const [q, nome] of [['t=executivo', 'relatorio-executivo'], ['t=indicador&i=4.1', 'dossie-indicador-4.1'], ['t=curso&c=odo', 'relatorio-odontologia'], ['t=pauta', 'pauta-semanal']]) {
@@ -273,7 +273,7 @@ await caso('visão simples: coordenação vê Hoje com ação recomendada; evid�
   assert.equal(h.length, 2, 'as duas automações ficaram no histórico'); await pg.waitForSelector('dialog[open] .chip.fase-validacao'); await fecharDialogos(pg);
   assert.match(await pg.locator('.hoje-topo').innerText(), /Nada pendente com você agora[\s\S]*1 entrega\(s\) sua\(s\) aguardam aprovação/);
   // quem aprova recebe o item no topo de "Hoje", com selo na navegação
-  await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad' && !document.querySelector('dialog[open]'));
+  await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'dir_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'dir_acad' && !document.querySelector('dialog[open]'));
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-item');
   assert.match(await pg.locator('.hoje-item').first().innerText(), /Aguardando sua validação[\s\S]*CUR-ENF-ACA[\s\S]*Aprovar[\s\S]*Devolver/);
   assert.ok(Number(await pg.locator('.barra-inferior .selo').innerText()) >= 1); assert.match(await pg.locator('.passos').innerText(), /situação do processo/);
@@ -282,7 +282,7 @@ await caso('visão simples: coordenação vê Hoje com ação recomendada; evid�
 });
 
 await caso('recomendação visível em todas as telas; busca por "/"; glossário de um toque', async () => {
-  await como(A, 'coord_acad');
+  await como(A, 'pi');
   for (const aba of ['painel', 'checklist', 'elegibilidade', 'indicadores', 'cursos', 'kanban', 'evidencias', 'agenda', 'relatorios', 'admin']) {
     await A.goto(BASE + '#/' + aba); await A.waitForSelector('#conteudo > .recomendacao');
     const t = await A.locator('#conteudo > .recomendacao').innerText(); assert.match(t, /^RECOMENDAÇÃO/i, aba); assert.ok(t.length > 40, aba + ': texto e motivo');
@@ -560,7 +560,7 @@ await caso('modelos de documento: o botão baixa .docx de verdade (relatório, a
 
 await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e continuam a um toque', async () => {
   const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
-  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'pi'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'pi');
   const rotulos = async seletor => (await pg.locator(seletor).allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
   assert.deepEqual(await rotulos('.abas > *'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
   await pg.locator('.abas button[data-a="mais"]').click(); const dl = pg.locator('dialog[open]');
@@ -573,7 +573,7 @@ await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e c
 
 await caso('tarefas em foco: começa só com o que pede atenção; "Ver todas" e qualquer filtro mostram o plano inteiro', async () => {
   const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
-  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'dir_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'dir_acad');
   const total = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado).length);
   const foco = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && (c.critico || c.fase !== 'planejar' || c.bloqueio || c.evidencias.length)).length);
   assert.ok(foco > 0 && foco < total, `foco ${foco} de ${total}`);
@@ -615,9 +615,9 @@ await caso('lembretes por e-mail: a caixa em Conta só existe com a função lig
 
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
-  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'dir_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'dir_acad');
   await pg.evaluate(async () => { const s = globalThis.__app.store;
-    for (const id of ['PLN-05', 'PLN-06']) await s.gravar([{ col: 'cartoes', rec: { ...s.get('cartoes', id), fase: 'validacao', aprovador: 'coord_acad', evidencias: ['EV-T' + id] }, acao: 'envio à validação' },
+    for (const id of ['PLN-05', 'PLN-06']) await s.gravar([{ col: 'cartoes', rec: { ...s.get('cartoes', id), fase: 'validacao', aprovador: 'dir_acad', evidencias: ['EV-T' + id] }, acao: 'envio à validação' },
       { col: 'evidencias', rec: { id: 'EV-T' + id, v: 0, titulo: 'Evidência fictícia ' + id, classificacao: 'restrito', responsavel: 'cpa', situacao: 'enviada', anexos: [], requisitos: [], indicadores: [], cursos: [], versoes: [] }, acao: 'envio de evidência' }]); });
   await pg.setViewportSize({ width: 390, height: 800 }); await pg.goto(BASE + '#/hoje?todos=1'); const item = id => pg.locator('.hoje-item', { hasText: id });
   await item('PLN-05').scrollIntoViewIfNeeded(); await pg.screenshot({ path: join(SAIDA, 'celular-hoje-aprovar.png') });
