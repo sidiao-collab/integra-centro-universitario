@@ -166,7 +166,8 @@ await caso('movimentação por teclado (Shift+→ / Shift+←), com foco preserv
 
 await caso('arrastar e soltar move o cartão uma etapa', async () => {
   await A.goto(BASE + '#/kanban?tipo=pendencia'); await A.waitForSelector('.cartao');
-  await A.evaluate(() => scrollTo(0, 0));
+  // o quadro começa ~775 px abaixo do topo (recomendação, progresso, filtros abertos) e as abas fixas (.abas, 43 px) cobrem o que fica rente ao topo; fora desta faixa o Playwright rola a página no meio do gesto e o arrasto morre antes do dragstart
+  await A.evaluate(() => scrollTo(0, document.querySelector('.quadro').getBoundingClientRect().top + scrollY - 260));
   const primeiro = A.locator('.coluna[data-fase="fazer"] .cartao').first(), id = await primeiro.getAttribute('data-id');
   await primeiro.locator('.cid').dragTo(A.locator('.coluna[data-fase="execucao"] h3')); // origem e destino visíveis, sem rolagem no meio do gesto
   await A.waitForFunction(i => globalThis.__app.store.get('cartoes', i).fase === 'execucao', id);
