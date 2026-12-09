@@ -9,6 +9,8 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const PASTAS = (typeof window !== 'undefined' && window.PASTAS_AVALIADORES) || {};   // { '1.1': idDaPasta, eixo1: idDaPasta… } só no arquivo gerado para o Drive
 const urlPasta = id => `https://drive.google.com/drive/folders/${id}`;
 const SIT = { disponivel: { rot: '✓ Disponível', dica: 'Há evidência aceita pela Direção Acadêmica.' }, validacao: { rot: '… Em validação', dica: 'Evidência enviada, aguardando aceite.' }, preparo: { rot: '○ Em preparo', dica: 'Ainda sem evidência aceita.' } };
+// Notas neutras por indicador: orientam a conferência, sem afirmar nada que ainda não esteja confirmado.
+const NOTAS = { '1.1': 'Atos regulatórios: a situação do processo e-MEC 202527820 e os atos vigentes devem ser conferidos no e-MEC.', '4.5': 'Atos regulatórios: a situação do processo e-MEC 202527820 e os atos vigentes devem ser conferidos no e-MEC.' };
 const dia = iso => { if (!iso) return ''; const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
 
 const estado = { dados: new Map(), lido: false, falha: false, quando: null, filtro: { q: '', eixo: '', sit: '' }, abertos: new Set() };
@@ -52,6 +54,7 @@ function itens() {
         <dt>Documento principal esperado</dt><dd>${esc(c.produto)}</dd>
         <dt>Evidências esperadas</dt><dd>${esc(c.provaEsperada)}</dd>
         <dt>Critério para aceite</dt><dd>${esc(c.aceite)}</dd>
+        ${NOTAS[c.codigo] ? `<dt>Observação</dt><dd>${esc(NOTAS[c.codigo])}</dd>` : ''}
         <dt>Entregas</dt><dd>${d ? `${d.aceitas} aceita(s) · ${d.em_validacao} em validação · ${d.selos} PDF(s) selado(s)${d.ultima ? ' · última aceitação em ' + dia(d.ultima) : ''}` : estado.lido ? 'Nenhuma evidência enviada ainda.' : 'Sem leitura do painel.'}</dd></dl>
         <p class="acoes">${pasta ? `<a class="btn" href="${urlPasta(pasta)}" target="_blank" rel="noopener noreferrer">Abrir pasta ↗</a>` : ''}<a class="btn" href="verificar.html" target="_blank" rel="noopener">Conferir um PDF selado ↗</a></p></div>` : ''}</article>`;
   }).join('');
