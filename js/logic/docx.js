@@ -46,6 +46,14 @@ function bloco(b) {
   if (b.t === 'assinaturas') { const n = b.quem.length, w = Math.floor(LARG / n), cols = b.quem.map((_, i) => (i === n - 1 ? LARG - w * (n - 1) : w));
     return par(run(b.titulo || 'Responsáveis'), { estilo: 'Secao' }) + tabela(cols, [linha(b.quem.map(([papel, cargo], i) => celula(par('', {}) + par('', {}) + par(run('______________________________', { cor: I.corLinha }), {}) + par(run(papel, { b: true, cor: I.cor }), {}) + par(run(cargo || 'Cargo: ____________'), {}) + par(run('Data: ____ / ____ / ________', { sz: 18, cor: I.corApoio }), {}), { w: cols[i] })), 1900)]);
   }
+  // Blocos com conteúdo já escrito (documentos construídos a partir de uma fonte, como o PDI).
+  if (b.t === 'paragrafos') return (b.titulo ? par(run(b.titulo), { estilo: 'Secao' }) : '') + (b.dica ? par(run(b.dica), { estilo: 'Dica' }) : '') + b.itens.map(x => par(run(x), { extra: '<w:spacing w:after="120"/>' })).join('');
+  if (b.t === 'aviso') return tabela([LARG], [linha([celula(par(run(b.titulo, { b: true, cor: I.corAviso }), {}) + b.itens.map(x => par(run(x, { sz: 20 }), {})).join(''), { w: LARG, fundo: 'FFF6E0' })])]) + vazio();
+  if (b.t === 'tabelaCheia') { const n = b.colunas.length, fr = b.larguras || b.colunas.map(() => 1), tot = fr.reduce((a, c) => a + c, 0);
+    const cols = fr.map((f, i) => (i === n - 1 ? 0 : Math.floor(LARG * f / tot))); cols[n - 1] = LARG - cols.reduce((a, c) => a + c, 0);
+    const lin = (cels, o = {}) => linha(cels.map((c, i) => celula(par(run(c || '', o), {}), { w: cols[i], fundo: o.fundo })), o.altura);
+    return (b.titulo ? par(run(b.titulo), { estilo: 'Secao' }) : '') + (b.dica ? par(run(b.dica), { estilo: 'Dica' }) : '')
+      + tabela(cols, [lin(b.colunas, { b: true, cor: I.cor, fundo: I.corSuave, sz: 18 }), ...b.linhas.map(l => lin(l, { sz: 18 })), ...Array.from({ length: b.extras || 0 }, () => lin(b.colunas.map(() => ''), { altura: 480 }))]) + vazio(); }
   return '';
 }
 

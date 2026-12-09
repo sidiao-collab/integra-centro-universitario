@@ -2,7 +2,7 @@
 // O azul foi medido no logotipo do PDI; a fonte da marca não foi identificada, por isso o Word usa Calibri (existe em todo Word).
 export const IDENTIDADE = {
   instituicao: 'Faculdade Integra',
-  subtitulo: 'Preparação para Centro Universitário',
+  subtitulo: 'Faculdades Integradas da América do Sul',
   logo: 'assets/logo-integra.png',
   cor: '011753', corSuave: 'E9EDF7', corLinha: 'B9C3DF', corTexto: '1B2233', corApoio: '5A6478', corAviso: '7A4F00',
   fonte: 'Calibri',

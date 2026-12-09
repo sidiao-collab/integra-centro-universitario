@@ -514,3 +514,51 @@ test('SQL 24. 0018: aceita enfileira; sigilosa não copia; ordem por indicador s
     await assert.rejects(como(U.odo, () => db.query(q)), /permission denied/);
   assert.equal((await db.query(`select has_function_privilege('service_role', 'public.drive_planejar(bigint)', 'execute') as p, has_function_privilege('anon', 'public.drive_planejar(bigint)', 'execute') as a`)).rows[0].p, true);
 });
+
+test('SQL 25. 0019: selo só de evidência aceita, não sigilosa, por quem valida e não é o responsável; imutável; conferência pública mínima; idempotente', async () => {
+  await db.exec(sql('0019_selos.sql')); await db.exec(sql('0019_selos.sql')); // idempotente
+  const H1 = 'a'.repeat(63) + '1', H2 = 'b'.repeat(64);
+  const ins = (id, dados) => db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'evidencias', $2, $3::jsonb)`, [P, id, JSON.stringify(dados)]);
+  const anx = (id, n) => ({ nome: n, caminho: `${P}/${id}/${n}` });
+  const selar = (uid, id, selos) => como(uid, () => db.query('select public.selar_evidencia($1, $2, $3::jsonb) as n', [P, id, JSON.stringify(selos)]));
+  await ins('S-1', { titulo: 'Relato', classificacao: 'restrito', situacao: 'aceita', responsavel: 'coord_odo', indicadores: ['1.1', '9.9'], anexos: [anx('S-1', 'relato.pdf'), anx('S-1', 'planilha.xlsx')] });
+
+  await assert.rejects(selar(U.odo, 'S-1', [{ caminho: `${P}/S-1/relato.pdf`, nome: 'relato.pdf', sha256: H1 }]), /Só quem valida/);
+  await assert.rejects(selar(U.leitor, 'S-1', []), /Só quem valida/);
+  await assert.rejects(selar(U.fora, 'S-1', []), /NEGADO|Só quem valida|não é membro/);
+
+  // caminho de outra evidência, caminho com "..", anexo que não existe e hash inválido são ignorados; entra só o certo
+  const ruins = [{ caminho: `${P}/S-2/relato.pdf`, sha256: H2 }, { caminho: `${P}/S-1/../S-2/x.pdf`, sha256: H2 }, { caminho: `${P}/S-1/nao-existe.pdf`, sha256: H2 }, { caminho: `${P}/S-1/planilha.xlsx`, sha256: 'xyz' }];
+  assert.equal((await selar(U.acad, 'S-1', [...ruins, { caminho: `${P}/S-1/relato.pdf`, nome: 'relato.pdf', sha256: H1.toUpperCase() }])).rows[0].n, 1);
+  assert.equal((await selar(U.acad, 'S-1', [{ caminho: `${P}/S-1/relato.pdf`, nome: 'relato.pdf', sha256: H2 }])).rows[0].n, 0, 'selo não se troca: o primeiro vale');
+  assert.equal((await db.query('select count(*)::int n, min(sha256) h, min(perfil_id) p from public.selos')).rows[0].h, H1, 'o hash foi guardado em minúsculas');
+
+  // não aceita, sigilosa e o próprio responsável
+  await ins('S-2', { titulo: 'Enviada', classificacao: 'restrito', situacao: 'enviada', responsavel: 'coord_odo', indicadores: ['1.1'], anexos: [anx('S-2', 'a.pdf')] });
+  await ins('S-3', { titulo: 'Sigilosa', classificacao: 'sigiloso', situacao: 'aceita', responsavel: 'coord_odo', autorizados: [], indicadores: ['1.1'], anexos: [anx('S-3', 'a.pdf')] });
+  await ins('S-4', { titulo: 'Da Direção', classificacao: 'restrito', situacao: 'aceita', responsavel: 'dir_acad', indicadores: ['1.1'], anexos: [anx('S-4', 'a.pdf')] });
+  await assert.rejects(selar(U.acad, 'S-2', [{ caminho: `${P}/S-2/a.pdf`, sha256: H2 }]), /já aceita/);
+  await assert.rejects(selar(U.acad, 'S-3', [{ caminho: `${P}/S-3/a.pdf`, sha256: H2 }]), /sigilosa/);
+  await assert.rejects(selar(U.acad, 'S-4', [{ caminho: `${P}/S-4/a.pdf`, sha256: H2 }]), /Quem enviou/);
+  await assert.rejects(selar(U.acad, 'S-9', []), /não encontrada/);
+  assert.equal((await selar(U.admin, 'S-4', [{ caminho: `${P}/S-4/a.pdf`, nome: 'a.pdf', sha256: H2 }])).rows[0].n, 1, 'o administrador sela mesmo a evidência da Direção');
+
+  // conferência pública: sem login, por hash completo, resposta mínima
+  await db.exec(`set role anon`);
+  try {
+    const v = async h => (await db.query('select * from public.verificar_selo($1, $2)', [P, h])).rows;
+    const r = await v(H1.toUpperCase()); assert.equal(r.length, 1);
+    assert.deepEqual(Object.keys(r[0]).sort(), ['evidencia_id', 'indicadores', 'perfil_id', 'selado_em'], 'nada de título, nome ou conteúdo');
+    assert.deepEqual(r[0].indicadores, ['1.1']); assert.equal(r[0].perfil_id, 'dir_acad');
+    assert.equal((await v('a'.repeat(10))).length, 0, 'prefixo não serve'); assert.equal((await v('%')).length, 0); assert.equal((await v('c'.repeat(64))).length, 0);
+    await assert.rejects(db.query('select * from public.selos'), /permission denied/);
+    await assert.rejects(db.query('select public.selar_evidencia($1, $2, $3::jsonb)', [P, 'S-1', '[]']), /permission denied/);
+  } finally { await db.exec('reset role'); }
+  await assert.rejects(como(U.odo, () => db.query('select * from public.selos')), /permission denied/);
+  await assert.rejects(como(U.acad, () => db.query(`update public.selos set sha256 = '${H2}'`)), /permission denied/);
+
+  // quem lê a evidência vê os selos; quem não lê, não
+  assert.equal((await como(U.acad, () => db.query('select * from public.selos_da_evidencia($1, $2)', [P, 'S-1']))).rows.length, 1);
+  assert.equal((await como(U.leitor, () => db.query('select * from public.selos_da_evidencia($1, $2)', [P, 'S-1']))).rows.length, 0);
+  assert.equal((await como(U.fora, () => db.query('select * from public.selos_da_evidencia($1, $2)', [P, 'S-1']))).rows.length, 0);
+});

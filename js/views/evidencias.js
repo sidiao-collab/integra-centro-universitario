@@ -7,6 +7,7 @@ import { autoAposEvidencia } from '../logic/recomendacoes.js';
 import { agoraISO } from '../store.js';
 import { blocoExemplos, dialogoFormIA } from './comum.js';
 import { conferenciasEvidencia, criteriosDe } from '../logic/conferencias.js';
+import { anexosSelaveis, calcularSelos, hashCurto } from '../logic/selo.js';
 
 const SIT = { enviada: '… enviada — aguarda validação', aceita: '✓ aceita', devolvida: '↩ devolvida' };
 
@@ -109,6 +110,7 @@ export function abrirEvidencia(app, id) {
       <dt>Requisitos</dt><dd>${(e.requisitos || []).map(esc).join(' · ') || '—'}</dd>
       <dt>Cursos</dt><dd>${(e.cursos || []).map(c => esc(s.get('cursos', c)?.nome || c)).join(' · ') || '—'}</dd>
       <dt>Cartões</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join(' · ') || '—'}</dd>
+      <dt>Selo de integridade</dt><dd id="selos-ev">${e.situacao === 'aceita' && app.backend.modo === 'equipe' && anexosSelaveis(e).length ? 'Consultando…' : '—'}</dd>
       <dt>Parecer</dt><dd>${e.parecer ? `${esc(e.parecer.texto)} — ${app.pessoa(e.parecer.por)}, ${fmtData(e.parecer.em)}` : 'Sem parecer.'}</dd></dl>
     <div class="previa" id="previa-anexo" tabindex="-1" hidden></div>
     ${valida && e.situacao === 'enviada' ? blocoConferir(e, cart, p, hojeISO()) : ''}
@@ -116,13 +118,28 @@ export function abrirEvidencia(app, id) {
       ${valida && e.situacao === 'enviada' ? '<button class="btn primario" data-ae="aceitar">✓ Aceitar</button><button class="btn" data-ae="devolver">↩ Devolver com justificativa</button>' : ''}
       ${dono && e.situacao !== 'aceita' ? '<button class="btn" data-ae="complementar">Complementar / nova versão</button>' : ''}
       ${dono && e.situacao !== 'aceita' ? '<label class="btn">📎 Anexar mais arquivos <input type="file" data-ae="arquivo" multiple class="sr"></label>' : ''}
+      ${valida && e.situacao === 'aceita' && app.backend.modo === 'equipe' && anexosSelaveis(e).length ? '<button class="btn" data-ae="selar">Selar os PDFs</button>' : ''}
       ${valida && e.situacao === 'aceita' ? '<button class="btn" data-ae="reabrir">Reabrir validação</button>' : ''}
     </div>
     <details open><summary>Histórico (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
   const dl = dialogo({ titulo: `${id} · ${e.titulo}`, corpo, largo: true });
   const reabrir = () => { dl.fechar(); abrirEvidencia(app, id); };
+  // Selo de integridade: hash SHA-256 de cada PDF aceito, gravado no servidor; qualquer pessoa confere em verificar.html.
+  const mostrarSelos = async () => {
+    const alvo = dl.el.querySelector('#selos-ev'); if (!alvo || e.situacao !== 'aceita' || app.backend.modo !== 'equipe' || !anexosSelaveis(e).length) return;
+    const ss = await app.backend.selosDe(id);
+    alvo.innerHTML = ss.length ? ss.map(x => `<div><code title="${esc(x.sha256)}">${esc(hashCurto(x.sha256))}</code> · ${esc(x.arquivo || '')} · selado em ${fmtData(String(x.selado_em).slice(0, 10))} por ${esc(app.cargo(x.perfil_id))}</div>`).join('') + '<div class="nota">Confira um arquivo em <a href="verificar.html" target="_blank" rel="noopener">verificar.html</a>.</div>' : 'Ainda sem selo.';
+  };
+  const selar = async () => {
+    const novos = await calcularSelos(e, c => app.backend.bytesAnexo(c));
+    return novos.length ? app.backend.selar(id, novos) : 0;
+  };
+  mostrarSelos().catch(() => {});
   const parecer = (situacao, rot, exige) => dialogoFormIA(app, { titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: rot,
-    async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]); reabrir(); } }, { acao: situacao === 'aceita' ? 'parecer_aceitar' : 'parecer_devolver', alvo: id, campo: 'texto', ativo: e.classificacao !== 'sigiloso' });
+    async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]);
+      // o aceite já valeu; se o selo falhar, a pessoa é avisada e pode usar "Selar os PDFs" depois
+      if (situacao === 'aceita' && app.backend.modo === 'equipe' && anexosSelaveis(e).length) { try { const n = await selar(); if (n) toast(`${n} PDF selado(s).`, 'ok'); } catch (err) { toast('Evidência aceita, mas o selo não foi gravado: ' + err.message, 'erro'); } }
+      reabrir(); } }, { acao: situacao === 'aceita' ? 'parecer_aceitar' : 'parecer_devolver', alvo: id, campo: 'texto', ativo: e.classificacao !== 'sigiloso' });
   dl.el.addEventListener('change', async ev => {
     if (ev.target.dataset.ae !== 'arquivo' || !ev.target.files.length) return;
     try { const novos = await enviarArquivos(app, id, [...ev.target.files]), todos = [...anexosDe(e), ...novos];
@@ -133,6 +150,7 @@ export function abrirEvidencia(app, id) {
     if (a === 'aceitar') parecer('aceita', 'Aceitar', false);
     if (a === 'devolver') parecer('devolvida', 'Devolver', true);
     if (a === 'reabrir') parecer('enviada', 'Reabrir validação', true);
+    if (a === 'selar') { try { const n = await selar(); toast(n ? `${n} PDF selado(s).` : 'Nada novo para selar.', 'ok'); reabrir(); } catch (err) { toast(err.message, 'erro'); } }
     if (a === 'ver-anexo') {
       const i = Number(ev.target.closest('button').dataset.i) || 0, a1 = anexosDe(e)[i], alvo = dl.el.querySelector('#previa-anexo'); alvo.hidden = false; alvo.textContent = 'Carregando o arquivo…';
       try { alvo.replaceChildren(await previaDe(app, a1)); alvo.focus(); } catch (err) { alvo.textContent = err.message; }

@@ -202,3 +202,7 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 ## Cópia das evidências aceitas para o Drive (09/12/2026)
 **Executado (automático):** `tests/drive.test.mjs` (nomes padronizados, segredo e método, cópia por item, motivos de não copiar, falha só com nome e status, parada após 5 falhas) e SQL 24 (0018 rodada duas vezes; só "aceita" enfileira; sigilosa, sem indicador, só link, caminho alheio e `..` não copiam; ordem por indicador sem repetir; privilégios só do serviço).
 **NÃO exercitado:** autorização OAuth, listagem de pastas e envio de arquivo ao Drive real, leitura do Storage real, agendamento pg_cron. Nada da 0018 foi aplicado no Supabase real.
+
+### Selo de integridade (0019)
+**Executado (automático):** `tests/selo.test.mjs` (SHA-256 conhecido, só PDF com caminho, nunca sigilosa) e SQL 25 (0019 rodada duas vezes; só admin, gestor e validador selam; não aceita, sigilosa e responsável são recusados; caminho alheio, `..`, anexo inexistente e hash inválido são ignorados; selo não se troca; conferência pública devolve só id, indicadores, data e cargo; prefixo e curinga não acham nada; tabela fechada; quem não lê a evidência não vê os selos).
+**NÃO exercitado:** leitura do anexo no Storage real para o hash, a chamada pública `verificar_selo` no Supabase real, a página `verificar.html` num navegador (a suíte de interface não rodou nesta máquina: faltam os navegadores do Playwright), assinatura gov.br/ICP-Brasil. Nada da 0019 foi aplicado no Supabase real.

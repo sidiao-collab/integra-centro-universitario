@@ -5,7 +5,7 @@
   "description": "Faculdade Integra | Preparação para Centro Universitário — painel colaborativo (HTML/CSS/JS estático + Supabase opcional)",
   "scripts": {
     "servir": "python3 -m http.server 8080",
-    "teste": "node --test tests/logica.test.mjs tests/modelos.test.mjs tests/lembretes.test.mjs tests/drive.test.mjs",
+    "teste": "node --test tests/logica.test.mjs tests/modelos.test.mjs tests/lembretes.test.mjs tests/drive.test.mjs tests/selo.test.mjs",
     "teste:sql": "node --test tests/sql.test.mjs",
     "teste:assistente": "node --test tests/assistente.test.mjs",
     "regras:lembretes": "node tools/copiar-regras-lembretes.mjs",

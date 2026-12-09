@@ -30,7 +30,7 @@ test('o .docx é um ZIP íntegro com as partes que o Word exige e o logotipo ori
   const partes = ler(montarDocx(documentoDe('relatorio', cartao, ctx), logo));
   for (const n of ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/styles.xml', 'word/header1.xml', 'word/footer1.xml', 'word/_rels/document.xml.rels', 'word/_rels/header1.xml.rels', 'word/media/logo.png', 'docProps/core.xml']) assert.ok(partes[n], n);
   assert.deepEqual([...partes['word/media/logo.png']], [...logo], 'logotipo sem alteração');
-  assert.match(texto(partes['word/header1.xml']), /r:embed="rIdLogo"[\s\S]*Preparação para Centro Universitário/);
+  assert.match(texto(partes['word/header1.xml']), /r:embed="rIdLogo"[\s\S]*Faculdades Integradas da América do Sul/);
   assert.match(texto(partes['word/_rels/header1.xml.rels']), /Id="rIdLogo"[^>]*Target="media\/logo\.png"/, 'o cabeçalho enxerga a imagem');
   assert.match(texto(partes['word/footer1.xml']), /REL-IND-3\.5 · versão 1\.0 · emitido em 09\/12\/2026[\s\S]*PAGE[\s\S]*NUMPAGES[\s\S]*Não inclua nomes com CPF/);
 });

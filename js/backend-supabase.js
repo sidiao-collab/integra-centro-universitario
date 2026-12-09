@@ -149,6 +149,22 @@ export class BackendSupabase {
     if (error) throw new Error('Acesso ao anexo não autorizado ou indisponível.');
     return data.signedUrl;
   }
+  /** Bytes do anexo guardado (para calcular o selo). O acesso é conferido no servidor, como na visualização. */
+  async bytesAnexo(caminho) {
+    const r = await fetch(await this.urlAnexo(caminho), { referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('Não foi possível ler o anexo para selar.');
+    return r.arrayBuffer();
+  }
+  /** Grava os selos (SHA-256) dos PDFs de uma evidência aceita. Devolve quantos selos novos entraram. */
+  async selar(evidenciaId, selos) {
+    const { data, error } = await this.sb.rpc('selar_evidencia', { p_projeto: this.cfg.projeto, p_evidencia: evidenciaId, p_selos: selos });
+    if (error) throw new Error((error.message || 'Não foi possível selar.').replace(/^NEGADO:/, ''));
+    return data;
+  }
+  async selosDe(evidenciaId) {
+    const { data, error } = await this.sb.rpc('selos_da_evidencia', { p_projeto: this.cfg.projeto, p_evidencia: evidenciaId });
+    return error ? [] : data || [];
+  }
   async nomes() {
     const { data } = await this.sb.from('designacoes').select('perfil_id,nome,portaria').eq('projeto', this.cfg.projeto);
     return data || [];

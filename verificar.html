@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <script src="js/antiframe.js"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://wtogysiswstcvvnfkqzx.supabase.co; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Conferir documento | Faculdades Integradas da América do Sul</title>
+  <link rel="icon" type="image/png" href="assets/icone-integra.png">
+  <meta name="theme-color" content="#011753">
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topo"><div class="topo-linha"><a class="marca" href="verificar.html" aria-label="Conferir documento"><img class="marca-logo" src="assets/logo-integra.png" alt="Faculdades Integradas da América do Sul" width="588" height="120"></a></div></header>
+  <main id="conteudo">
+    <section class="painel estreito">
+      <h1>Conferir um documento</h1>
+      <p>Escolha o arquivo PDF que você recebeu. Ele <strong>não é enviado</strong> a ninguém: o seu navegador calcula a impressão digital (SHA-256) do arquivo e pergunta só por ela se o documento foi aceito e selado pela Instituição.</p>
+      <div class="f-campo"><label for="arq">Arquivo PDF</label><input id="arq" type="file" accept="application/pdf,.pdf"></div>
+      <div id="resultado" class="resposta" role="status" aria-live="polite" hidden></div>
+      <p class="nota">O selo prova que o arquivo é idêntico ao aceito, sem alteração desde então. Ele não substitui a assinatura digital do responsável (gov.br ou ICP-Brasil), que é conferida em validar.iti.gov.br.</p>
+    </section>
+  </main>
+  <script type="module" src="js/verificar.js"></script>
+</body>
+</html>
