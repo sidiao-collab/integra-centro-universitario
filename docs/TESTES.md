@@ -198,3 +198,7 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 
 - **Exercitado (automático):** SQL 22 (evidência alheia, segregação em dois passos, validador x sigilosa, troca de responsável, anexo em pasta alheia, contador, senha provisória barrando e liberando, `anon` sem `app.*`); lembretes (link removido, assunto curto, segredo de outro tamanho, corpo nulo, parada após 5 falhas, teste de envio só com a liberação); assistente (`<` escapado no pedido); interface 29 de 29 com a CSP restrita ao projeto.
 - **Não exercitado:** senha provisória de ponta a ponta no navegador real; SDK local `js/vendor` em login real; `antiframe.js` dentro de um site hostil; limites do bucket (20 MB e tipos) com upload real; ataque XSS real. Não houve teste de invasão ativo.
+
+## Cópia das evidências aceitas para o Drive (09/12/2026)
+**Executado (automático):** `tests/drive.test.mjs` (nomes padronizados, segredo e método, cópia por item, motivos de não copiar, falha só com nome e status, parada após 5 falhas) e SQL 24 (0018 rodada duas vezes; só "aceita" enfileira; sigilosa, sem indicador, só link, caminho alheio e `..` não copiam; ordem por indicador sem repetir; privilégios só do serviço).
+**NÃO exercitado:** autorização OAuth, listagem de pastas e envio de arquivo ao Drive real, leitura do Storage real, agendamento pg_cron. Nada da 0018 foi aplicado no Supabase real.

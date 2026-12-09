@@ -460,3 +460,57 @@ test('SQL 23. 0017: toda aprovação vai para a Direção Acadêmica, sem aviso,
   assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0, 'sem avisos');
   assert.equal((await db.query(`select count(*)::int n from public.historico where acao='aprovador designado' and detalhe like '%dir_acad (toda aprovação%'`)).rows[0].n >= 2, true);
 });
+
+test('SQL 24. 0018: aceita enfileira; sigilosa não copia; ordem por indicador sem repetir; caminho alheio é ignorado; idempotente; só o serviço usa', async () => {
+  await db.exec(sql('0018_drive.sql')); await db.exec(sql('0018_drive.sql')); // idempotente
+  const ins = (id, dados) => db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'evidencias', $2, $3::jsonb)`, [P, id, JSON.stringify(dados)]);
+  const anx = (id, n) => ({ nome: n, caminho: `${P}/${id}/${n}` });
+  const fila = async () => (await db.query('select id, evidencia_id from public.drive_fila order by id')).rows;
+  await db.exec('delete from public.drive_fila; delete from public.drive_arquivos');
+
+  await ins('D-1', { titulo: 'Relato Institucional', classificacao: 'restrito', situacao: 'enviada', indicadores: ['1.1', '1.2'], anexos: [anx('D-1', 'relato.pdf')], parecer: { em: '2026-12-09' } });
+  assert.equal((await fila()).length, 0, 'enviada não vai para o Drive');
+  await db.query(`update public.registros set dados = jsonb_set(dados, '{situacao}', '"aceita"') where col='evidencias' and id='D-1'`);
+  let f = await fila(); assert.equal(f.length, 1);
+  await db.query(`update public.registros set dados = jsonb_set(dados, '{titulo}', '"Relato Institucional 2"') where col='evidencias' and id='D-1'`);
+  assert.equal((await fila()).length, 1, 'mexer numa evidência já aceita não enfileira de novo');
+
+  const plano = async id => (await db.query('select public.drive_planejar($1) as p', [id])).rows[0].p;
+  let p = await plano(f[0].id);
+  assert.equal(p.motivo, null); assert.equal(p.itens.length, 2, 'um anexo × dois indicadores');
+  assert.deepEqual(p.itens.map(i => [i.indicador, i.ordem, i.data]), [['1.1', 1, '2026-12-09'], ['1.2', 1, '2026-12-09']]);
+  assert.deepEqual((await plano(f[0].id)).itens.map(i => i.ordem), [1, 1], 'planejar de novo não gera outra ordem');
+
+  // segunda evidência no mesmo indicador recebe a ordem seguinte
+  await ins('D-2', { titulo: 'Ata', classificacao: 'interno', situacao: 'aceita', indicadores: ['1.1'], anexos: [anx('D-2', 'ata.docx'), anx('D-2', 'lista.xlsx')] });
+  f = await fila(); assert.equal(f.length, 2);
+  p = await plano(f[1].id); assert.deepEqual(p.itens.map(i => [i.indicador, i.ordem]), [['1.1', 2], ['1.1', 3]]);
+
+  // marcar como copiado tira da lista de pendências do plano
+  await db.query('select public.drive_arquivo_concluir($1, $2, $3, null)', [p.itens[0].arq, 'drive-xyz', 'IND-1.01_02_Ata_2026-12-09.docx']);
+  assert.equal((await plano(f[1].id)).itens.length, 1);
+  assert.deepEqual((await db.query(`select * from public.drive_contagem('${P}')`)).rows, [{ indicador: '1.1', arquivos: 1 }]);
+
+  // regras de exclusão
+  await ins('D-3', { titulo: 'Sigilosa', classificacao: 'sigiloso', situacao: 'aceita', indicadores: ['1.1'], anexos: [anx('D-3', 'x.pdf')] });
+  await ins('D-4', { titulo: 'Sem indicador', classificacao: 'restrito', situacao: 'aceita', indicadores: [], anexos: [anx('D-4', 'x.pdf')] });
+  await ins('D-5', { titulo: 'Só link', classificacao: 'restrito', situacao: 'aceita', indicadores: ['2.1'], referencia: 'https://exemplo.invalid', anexos: [] });
+  await ins('D-6', { titulo: 'Caminho alheio', classificacao: 'restrito', situacao: 'aceita', indicadores: ['2.1'], anexos: [{ nome: 'x.pdf', caminho: `${P}/D-1/relato.pdf` }, { nome: 'y.pdf', caminho: `${P}/D-6/../D-1/relato.pdf` }] });
+  await ins('D-7', { titulo: 'Indicador inválido', classificacao: 'restrito', situacao: 'aceita', indicadores: ['9.9', "1.1'; drop table x;--"], anexos: [anx('D-7', 'x.pdf')] });
+  const motivo = async id => (await plano((await fila()).find(x => x.evidencia_id === id).id)).motivo;
+  assert.equal(await motivo('D-3'), 'sigilosa_nao_copia');
+  assert.equal(await motivo('D-4'), 'sem_indicador');
+  assert.equal(await motivo('D-5'), 'sem_arquivo');
+  assert.equal(await motivo('D-6'), 'sem_arquivo', 'caminho de outra evidência e caminho com ".." não entram');
+  assert.equal(await motivo('D-7'), 'sem_indicador');
+  assert.equal((await db.query(`select count(*)::int n from public.drive_arquivos where evidencia_id in ('D-3','D-4','D-5','D-6','D-7')`)).rows[0].n, 0, 'nada foi reservado');
+
+  // concluir a fila e privilégios
+  const id1 = f[0].id; await db.query('select public.drive_fila_concluir($1, true, null)', [id1]);
+  assert.ok(!(await db.query('select * from public.drive_pendentes(50)')).rows.some(x => x.id === id1), 'concluído sai da fila');
+  for (let i = 0; i < 3; i++) await db.query('select public.drive_fila_concluir($1, false, $2)', [f[1].id, 'ErroDrive 500']);
+  assert.ok(!(await db.query('select * from public.drive_pendentes(50)')).rows.some(x => x.id === f[1].id), 'três falhas e desiste');
+  for (const q of ['select * from public.drive_fila', 'select * from public.drive_arquivos', 'select * from public.drive_pendentes(10)', 'select public.drive_planejar(1)', `select * from public.drive_contagem('${P}')`, 'select public.drive_fila_concluir(1, true, null)'])
+    await assert.rejects(como(U.odo, () => db.query(q)), /permission denied/);
+  assert.equal((await db.query(`select has_function_privilege('service_role', 'public.drive_planejar(bigint)', 'execute') as p, has_function_privilege('anon', 'public.drive_planejar(bigint)', 'execute') as a`)).rows[0].p, true);
+});
