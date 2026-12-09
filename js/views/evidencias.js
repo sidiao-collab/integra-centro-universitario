@@ -56,6 +56,11 @@ function blocoConferir(e, cart, p, hoje) {
     <ul class="conf-lista">${conf.map(x => `<li class="${x.ok === false ? 'conf-nao' : x.ok ? 'conf-ok' : ''}"><span aria-hidden="true">${x.ok === false ? '✕' : x.ok ? '✓' : '•'}</span> ${esc(x.texto)}</li>`).join('')}</ul>
     <p class="nota">Estas conferências olham só os dados cadastrais. O conteúdo do arquivo é você quem confere: use "Visualizar".</p></section>`;
 }
+/** Prévia em texto, sem abrir a evidência: texto do documento (quando guardado), descrição e onde está o arquivo. */
+function previaLinha(e) {
+  const corpo = e.previaTexto ? `<pre class="previa-texto">${esc(e.previaTexto.length > 3000 ? e.previaTexto.slice(0, 3000) + ' […] texto completo: abra a evidência' : e.previaTexto)}</pre>` : '<p class="nota">Sem texto guardado para prévia: abra a evidência para ver o anexo.</p>';
+  return `<details class="ev-previa"><summary>👁 Prévia</summary>${e.previaDe ? `<p class="nota">${esc(e.previaDe)}</p>` : ''}${e.descricao ? `<p>${esc(e.descricao)}</p>` : ''}${corpo}</details>`;
+}
 const EXT_IMG = /\.(png|jpe?g|gif|webp)$/i, EXT_PDF = /\.pdf$/i;
 /** Visualização do anexo dentro do diálogo (imagem ou PDF). Outros tipos: orienta a abrir em outra aba. O acesso é conferido no servidor a cada pedido. */
 async function previaDe(app, anexo) {
@@ -113,6 +118,7 @@ export function abrirEvidencia(app, id) {
       <dt>Selo de integridade</dt><dd id="selos-ev">${e.situacao === 'aceita' && app.backend.modo === 'equipe' && anexosSelaveis(e).length ? 'Consultando…' : '—'}</dd>
       <dt>Parecer</dt><dd>${e.parecer ? `${esc(e.parecer.texto)} — ${app.pessoa(e.parecer.por)}, ${fmtData(e.parecer.em)}` : 'Sem parecer.'}</dd></dl>
     <div class="previa" id="previa-anexo" tabindex="-1" hidden></div>
+    ${e.previaTexto ? `<details open><summary>Conteúdo do documento${e.previaDe ? ' · ' + esc(e.previaDe) : ''}</summary><pre class="previa-texto">${esc(e.previaTexto)}</pre></details>` : ''}
     ${valida && e.situacao === 'enviada' ? blocoConferir(e, cart, p, hojeISO()) : ''}
     <div class="f-acoes">
       ${valida && e.situacao === 'enviada' ? '<button class="btn primario" data-ae="aceitar">✓ Aceitar</button><button class="btn" data-ae="devolver">↩ Devolver com justificativa</button>' : ''}
@@ -174,7 +180,7 @@ export function render(app) {
     <div class="filtros">${sel('sit', [['', 'Todas'], ...Object.entries(SIT)], 'Situação')}${sel('curso', [['', 'Todos'], ...app.opcoesCursos()], 'Curso')}${sel('ind', [['', 'Todos'], ...app.cat.map(i => [i.codigo, i.codigo])], 'Indicador')}${sel('req', [['', 'Todos'], ...s.lista('requisitos').map(r => [r.id, r.id])], 'Requisito')}${sel('cls', [['', 'Todas'], ...Object.keys(CLASSIFICACOES).map(k => [k, k])], 'Acesso')}</div>
     ${lista.length ? `<div class="rolagem" tabindex="0" role="group" aria-label="Tabela: role para os lados"><table class="tabela"><thead><tr><th>ID</th><th>Título</th><th>Período · versão</th><th>Acesso</th><th>Situação</th><th>Validade</th><th>Responsável</th><th>Vínculos</th></tr></thead><tbody>
     ${lista.map(e => { const le = podeLerEvidencia(p, e, cart.filter(c => c.evidencias.includes(e.id)));
-      return `<tr><th scope="row"><button class="link forte" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button></th><td>${le ? esc(e.titulo) : '<em>conteúdo restrito ao seu perfil</em>'}</td><td>${le ? esc(e.periodo) + ' · v' + esc(e.versao) : '—'}</td><td>${chip(e.classificacao, 'cls-' + e.classificacao)}</td><td>${chip(SIT[e.situacao], 'ev-' + e.situacao)}</td><td>${fmtData(e.validade)}</td><td>${app.pessoa(e.responsavel)}</td><td>${[...(e.indicadores || []), ...(e.requisitos || [])].join(', ') || '—'}</td></tr>`; }).join('')}
+      return `<tr><th scope="row"><button class="link forte" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.id)}</button></th><td>${le ? esc(e.titulo) + previaLinha(e) : '<em>conteúdo restrito ao seu perfil</em>'}</td><td>${le ? esc(e.periodo) + ' · v' + esc(e.versao) : '—'}</td><td>${chip(e.classificacao, 'cls-' + e.classificacao)}</td><td>${chip(SIT[e.situacao], 'ev-' + e.situacao)}</td><td>${fmtData(e.validade)}</td><td>${app.pessoa(e.responsavel)}</td><td>${[...(e.indicadores || []), ...(e.requisitos || [])].join(', ') || '—'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<p class="vazio-msg">Nenhuma evidência registrada neste filtro. Envie a primeira a partir de um cartão ou pelo botão acima.</p>'}
   </section>`;
 }

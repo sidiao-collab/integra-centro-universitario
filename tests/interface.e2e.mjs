@@ -542,11 +542,11 @@ await caso('aplicativo instalável (PWA): manifesto e ícones válidos; service 
   assert.equal(m.display, 'standalone'); assert.equal(m.lang, 'pt-BR'); assert.equal(m.theme_color, '#011753'); assert.ok(m.icons.some(i => i.sizes === '192x192') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   for (const i of m.icons) assert.equal((await cx.request.get(new URL(i.src, new URL(href, pg.url())).href)).status(), 200, i.src);
   await pg.evaluate(() => navigator.serviceWorker.ready); await pg.reload(); await pg.waitForFunction(() => !!navigator.serviceWorker.controller); await pg.waitForSelector('.hoje-topo');
-  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v4')).keys()).map(r => new URL(r.url).pathname));
+  const guardados = await pg.evaluate(async () => (await (await caches.open('integra-cu-v5')).keys()).map(r => new URL(r.url).pathname));
   assert.ok(guardados.some(p => p.endsWith('/index.html') || p.endsWith('/')) && guardados.some(p => p.endsWith('js/main.js')) && guardados.some(p => p.endsWith('offline.html')), 'o básico foi guardado');
   await cx.setOffline(true); await pg.reload(); await pg.waitForSelector('.hoje-topo'); assert.match(await pg.locator('#conteudo').innerText(), /Hoje|hoje|Próxim|Aguard|Nada/i, 'abre sem rede');
   await cx.setOffline(false);
-  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v4')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
+  const fora = await pg.evaluate(async () => (await (await caches.open('integra-cu-v5')).keys()).filter(r => new URL(r.url).origin !== location.origin).length); assert.equal(fora, 0, 'nada de outros endereços no cache');
   await cx.close();
 });
 

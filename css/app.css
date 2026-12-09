@@ -263,3 +263,6 @@ body { padding-bottom: 4.4rem; }
 button.aba, button.bi { font-family: inherit; cursor: pointer; background: none; border-left: 0; border-right: 0; }
 button.aba { border-top: 0; border-bottom: 3px solid transparent; } button.aba.ativa { border-bottom-color: #fff; }
 .menu-mais .btn small { display: block; font-weight: 400; opacity: .8; }
+
+.ev-previa { margin-top: .3rem; } .ev-previa summary { cursor: pointer; color: var(--marca, #011753); font-weight: 600; min-height: 2rem; }
+.previa-texto { white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; font: inherit; font-size: .92rem; background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: .6rem; margin: .4rem 0; }
