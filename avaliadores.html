@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <script src="js/antiframe.js"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src https://wtogysiswstcvvnfkqzx.supabase.co; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Checklist da comissão avaliadora | Faculdades Integradas da América do Sul</title>
+  <link rel="icon" type="image/png" href="assets/icone-integra.png">
+  <meta name="theme-color" content="#011753">
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/avaliadores.css">
+</head>
+<body>
+  <a class="pular" href="#lista">Ir para a lista de indicadores</a>
+  <header class="topo">
+    <div class="topo-linha">
+      <img class="logo" src="assets/logo-integra.png" alt="INTEGRA — Faculdades Integradas da América do Sul" width="588" height="120">
+      <div class="topo-texto"><h1>Checklist da comissão avaliadora</h1><p>50 indicadores · documentos e evidências por eixo · atualizado a cada aceite no sistema</p></div>
+    </div>
+  </header>
+  <main>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+    <section id="resumo" aria-label="Resumo das entregas"></section>
+    <section class="barra-filtros" aria-label="Filtros">
+      <label class="busca"><span>Buscar</span><input id="busca" type="search" placeholder="código, título, documento…" autocomplete="off"></label>
+      <div class="grupo" role="group" aria-label="Situação">
+        <button class="filtro" data-sit="disponivel" aria-pressed="false">✓ Disponíveis</button>
+        <button class="filtro" data-sit="validacao" aria-pressed="false">… Em validação</button>
+        <button class="filtro" data-sit="preparo" aria-pressed="false">○ Em preparo</button>
+      </div>
+      <div class="grupo">
+        <button class="btn" data-acao="abrir">Abrir todos</button><button class="btn" data-acao="fechar">Fechar todos</button><button class="btn" data-acao="limpar">Limpar filtros</button>
+        <button class="btn" data-acao="atualizar">↻ Atualizar</button><button class="btn" data-acao="csv">Baixar CSV</button><button class="btn" data-acao="imprimir">Imprimir</button>
+      </div>
+      <p class="meta"><span id="contagem"></span> <span id="carimbo"></span></p>
+    </section>
+    <section id="lista" aria-label="Indicadores"></section>
+    <p class="rodape">Situação: <strong>disponível</strong> quando há ao menos uma evidência aceita pela Direção Acadêmica; <strong>em validação</strong> quando há evidência enviada ainda sem aceite; <strong>em preparo</strong> nos demais casos. A página mostra só contagens; evidências sigilosas não entram. O selo de cada PDF aceito pode ser conferido em <a href="verificar.html">Conferir documento</a>.</p>
+  </main>
+  <script type="module" src="js/avaliadores.js"></script>
+</body>
+</html>

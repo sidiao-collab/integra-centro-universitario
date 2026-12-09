@@ -562,3 +562,29 @@ test('SQL 25. 0019: selo só de evidência aceita, não sigilosa, por quem valid
   assert.equal((await como(U.leitor, () => db.query('select * from public.selos_da_evidencia($1, $2)', [P, 'S-1']))).rows.length, 0);
   assert.equal((await como(U.fora, () => db.query('select * from public.selos_da_evidencia($1, $2)', [P, 'S-1']))).rows.length, 0);
 });
+
+test('SQL 26. 0020: painel dos avaliadores devolve só contagens por indicador, sem sigilosas, aberto a anon; idempotente', async () => {
+  await db.exec(sql('0020_painel_avaliadores.sql')); await db.exec(sql('0020_painel_avaliadores.sql')); // idempotente
+  await db.exec(`delete from public.registros where col = 'evidencias'; delete from public.selos`);
+  const ins = (id, dados) => db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'evidencias', $2, $3::jsonb)`, [P, id, JSON.stringify(dados)]);
+  await ins('P-1', { titulo: 'Segredo de título', classificacao: 'restrito', situacao: 'aceita', indicadores: ['1.1', '2.5'], parecer: { em: '2026-12-01' }, anexos: [] });
+  await ins('P-2', { classificacao: 'interno', situacao: 'aceita', indicadores: ['1.1'], parecer: { em: '2026-12-09' } });
+  await ins('P-3', { classificacao: 'restrito', situacao: 'enviada', indicadores: ['1.1', '3.4'] });
+  await ins('P-4', { classificacao: 'sigiloso', situacao: 'aceita', indicadores: ['4.5'], parecer: { em: '2026-12-02' } });
+  await ins('P-5', { classificacao: 'restrito', situacao: 'devolvida', indicadores: ['5.1'] });
+  await ins('P-6', { classificacao: 'restrito', situacao: 'aceita', indicadores: ['9.9', "1.1'; drop", '2.5'], parecer: { em: 'ontem' } });
+  await db.query(`insert into public.selos (projeto, evidencia_id, anexo_caminho, sha256, indicadores, perfil_id) values ($1, 'P-1', 'x', $2, '{1.1,2.5}', 'dir_acad')`, [P, 'e'.repeat(64)]);
+  await db.exec('set role anon');
+  try {
+    const r = (await db.query('select * from public.painel_avaliadores($1) order by indicador', [P])).rows;
+    assert.deepEqual(Object.keys(r[0]).sort(), ['aceitas', 'em_validacao', 'indicador', 'selos', 'ultima'], 'só contagens, nada de título nem anexo');
+    const por = Object.fromEntries(r.map(x => [x.indicador, x]));
+    assert.deepEqual([por['1.1'].aceitas, por['1.1'].em_validacao, por['1.1'].selos], [2, 1, 1]);
+    assert.equal(por['1.1'].ultima.toISOString().slice(0, 10), '2026-12-09');
+    assert.deepEqual([por['2.5'].aceitas, por['2.5'].selos], [2, 1]); assert.equal(por['2.5'].ultima.toISOString().slice(0, 10), '2026-12-01', 'data inválida não derruba a consulta');
+    assert.deepEqual([por['3.4'].aceitas, por['3.4'].em_validacao], [0, 1]);
+    assert.equal(por['4.5'], undefined, 'sigilosa não aparece'); assert.equal(por['9.9'], undefined, 'indicador inválido não entra');
+    assert.equal(por['5.1'].aceitas + por['5.1'].em_validacao, 0, 'devolvida não conta');
+    assert.equal((await db.query('select * from public.painel_avaliadores($1)', ['outro-projeto'])).rows.length, 0);
+  } finally { await db.exec('reset role'); }
+});

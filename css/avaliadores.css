@@ -1,0 +1,41 @@
+/* Checklist da comissão avaliadora — identidade INTEGRA (azul #011753 de marca.css). Sem estilo inline: a CSP não permite. */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--marca-fonte-texto); color: #1b2238; background: #f4f6fb; line-height: 1.45; }
+.pular { position: absolute; left: -999px; } .pular:focus { left: .5rem; top: .5rem; background: #fff; padding: .4rem .7rem; z-index: 9; }
+:focus-visible { outline: 3px solid var(--marca-link); outline-offset: 2px; }
+.topo { background: #fff; border-bottom: 4px solid var(--marca-1); }
+.topo-linha { max-width: 74rem; margin: 0 auto; padding: .8rem .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
+.logo { height: 3rem; width: auto; }
+.topo-texto h1 { margin: 0; font: 700 1.35rem/1.2 var(--marca-fonte-titulo); color: var(--marca-1); }
+.topo-texto p { margin: .15rem 0 0; font-size: .9rem; color: #4a5473; }
+main { max-width: 74rem; margin: 0 auto; padding: .9rem .9rem 3rem; }
+.aviso { background: #fff6e0; border-left: 5px solid #a66b00; padding: .6rem .8rem; border-radius: 6px; margin: 0 0 .8rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin-bottom: .7rem; }
+.kpi { background: #fff; border: 1px solid var(--marca-1-linha); border-radius: 10px; padding: .6rem .75rem; display: flex; flex-direction: column; }
+.kpi strong { font: 700 1.7rem/1.1 var(--marca-fonte-titulo); color: var(--marca-1); } .kpi span { font-size: .82rem; color: #4a5473; }
+.kpi.destaque { background: var(--marca-1); border-color: var(--marca-1); } .kpi.destaque strong, .kpi.destaque span { color: #fff; }
+.eixos { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; margin-bottom: .9rem; }
+.eixo { text-align: left; background: #fff; border: 2px solid var(--marca-1-linha); border-radius: 10px; padding: .6rem .7rem; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; gap: .35rem; }
+.eixo:hover { border-color: var(--marca-1); } .eixo.ativo { border-color: var(--marca-1); background: var(--marca-1-suave); }
+.eixo-nome { font-weight: 600; font-size: .86rem; color: var(--marca-1); } .eixo-num { font-size: .8rem; color: #4a5473; }
+.barra { display: block; height: .55rem; background: var(--marca-1-suave); border-radius: 99px; overflow: hidden; } .barra i { display: block; height: 100%; background: var(--marca-1); }
+.barra-filtros { background: #fff; border: 1px solid var(--marca-1-linha); border-radius: 10px; padding: .7rem; display: flex; flex-wrap: wrap; gap: .6rem .9rem; align-items: end; margin-bottom: .8rem; }
+.busca { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: #4a5473; flex: 1 1 14rem; }
+.busca input { font: inherit; padding: .5rem .6rem; border: 1px solid var(--marca-1-linha); border-radius: 8px; min-height: 2.4rem; }
+.grupo { display: flex; flex-wrap: wrap; gap: .4rem; }
+.btn, .filtro { font: inherit; font-size: .86rem; min-height: 2.4rem; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--marca-1-linha); background: #fff; color: var(--marca-1); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.btn:hover, .filtro:hover { background: var(--marca-1-suave); }
+.filtro.ativo { background: var(--marca-1); color: #fff; border-color: var(--marca-1); }
+.meta { margin: 0; width: 100%; font-size: .82rem; color: #4a5473; }
+.ind { background: #fff; border: 1px solid var(--marca-1-linha); border-left: 6px solid #9aa3bd; border-radius: 10px; margin-bottom: .5rem; }
+.ind.disponivel { border-left-color: #1d6b3c; } .ind.validacao { border-left-color: #a66b00; } .ind.preparo { border-left-color: #9aa3bd; }
+.ind-cab { width: 100%; display: grid; grid-template-columns: 3.2rem 1fr auto; gap: .6rem; align-items: center; text-align: left; font: inherit; background: none; border: 0; padding: .65rem .75rem; cursor: pointer; color: inherit; }
+.cod { font: 700 1rem var(--marca-fonte-titulo); color: var(--marca-1); } .tit { font-weight: 600; }
+.chip { font-size: .78rem; font-weight: 600; padding: .2rem .55rem; border-radius: 99px; white-space: nowrap; border: 1px solid; }
+.chip.disponivel { background: #e4f3ea; color: #14502c; border-color: #1d6b3c; } .chip.validacao { background: #fff3d6; color: #6d4700; border-color: #a66b00; } .chip.preparo { background: #eceef5; color: #3b4466; border-color: #9aa3bd; }
+.ind-corpo { padding: 0 .85rem .8rem 4.4rem; } .ind-corpo dl { margin: 0; } .ind-corpo dt { font-size: .76rem; text-transform: uppercase; letter-spacing: .03em; color: #4a5473; margin-top: .55rem; } .ind-corpo dd { margin: .1rem 0 0; }
+.acoes { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 0 0; }
+.vazio { padding: 1.2rem; text-align: center; color: #4a5473; }
+.rodape { font-size: .82rem; color: #4a5473; margin-top: 1rem; } .rodape a { color: var(--marca-link); }
+@media (max-width: 600px) { .ind-cab { grid-template-columns: 2.6rem 1fr; } .ind-cab .chip { grid-column: 2; justify-self: start; } .ind-corpo { padding-left: .85rem; } .logo { height: 2.4rem; } }
+@media print { body { background: #fff; } .barra-filtros, .pular, .eixos .eixo:not(.ativo) { display: none; } .ind { break-inside: avoid; } @page { size: A4 portrait; margin: 14mm; } }
