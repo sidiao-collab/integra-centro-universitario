@@ -57,5 +57,5 @@ Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
 - Aprovar e devolver direto da tela Hoje; cartão de tarefa com o essencial e o resto em "Mais detalhes".
 - **Não exercitado no Supabase real**: upload e abertura de anexos (Storage) e senha provisória. Convite e aprovação: uso parcial.
 - No modo de equipe a pessoa não vê as evidências restritas dos outros: nunca gerar identificador sequencial a partir da lista visível.
-- Ideias em aberto: lembretes por e-mail/WhatsApp.
+- Lembretes por e-mail/aviso no celular/WhatsApp: proposta em `docs/LEMBRETES.md`, **não implantada**, aguardando decisões da instituição (canal, domínio e remetente, LGPD).
 - Assistente de IA (v1: dois botões, sem texto livre): `0005` e a função **estão no Supabase real**, mas **sem chave** (`ANTHROPIC_API_KEY` é gravada só pelo responsável em Edge Functions › Secrets) e `assistente: false` em `js/config.js`. Falta testar uma chamada real ao modelo e a decisão de LGPD (processamento fora do Brasil) do Jurídico. Ver `docs/ASSISTENTE-IA.md`.
