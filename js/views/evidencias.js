@@ -40,7 +40,11 @@ async function enviarArquivos(app, id, arquivos) {
   for (const arq of arquivos) out.push({ caminho: app.backend.modo === 'equipe' ? await app.backend.enviarAnexo(id, arq) : null, nome: arq.name, tamanho: arq.size });
   return out;
 }
-const novoId = app => 'EV-' + String(app.store.lista('evidencias').map(e => Number(e.id.slice(3)) || 0).reduce((a, b) => Math.max(a, b), 0) + 1).padStart(4, '0');
+// No modo de equipe a pessoa não enxerga as evidências restritas dos outros: um número sequencial repetiria
+// identificadores já usados (envio recusado, e o anexo cairia na pasta de outra evidência). Lá o identificador é único.
+const novoId = app => app.backend.modo === 'equipe'
+  ? 'EV-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomUUID().slice(0, 4).toUpperCase()
+  : 'EV-' + String(app.store.lista('evidencias').map(e => Number(e.id.slice(3)) || 0).reduce((a, b) => Math.max(a, b), 0) + 1).padStart(4, '0');
 
 export function novaEvidencia(app, pre = {}) {
   const p = app.perfil();
@@ -109,7 +113,11 @@ export function abrirEvidencia(app, id) {
     if (a === 'aceitar') parecer('aceita', 'Aceitar', false);
     if (a === 'devolver') parecer('devolvida', 'Devolver', true);
     if (a === 'reabrir') parecer('enviada', 'Reabrir validação', true);
-    if (a === 'abrir-anexo') { try { window.open(await app.backend.urlAnexo(anexosDe(e)[Number(ev.target.closest('button').dataset.i) || 0].caminho), '_blank', 'noopener'); } catch (err) { toast(err.message, 'erro'); } }
+    if (a === 'abrir-anexo') {
+      // a aba é aberta no próprio toque: depois de esperar o servidor, o navegador do celular bloqueia a abertura
+      const i = Number(ev.target.closest('button').dataset.i) || 0, aba = window.open('', '_blank'); if (aba) aba.opener = null;
+      try { const url = await app.backend.urlAnexo(anexosDe(e)[i].caminho); if (aba) aba.location.href = url; else location.assign(url); } catch (err) { aba?.close(); toast(err.message, 'erro'); }
+    }
     if (a === 'complementar') dialogoForm({ titulo: `${id} · complementar`, intro: e.parecer ? `<p><strong>Motivo da devolução:</strong> ${esc(e.parecer.texto)}</p>` : '', campos: [{ n: 'nota', r: 'O que foi complementado?', t: 'area', req: true }, ...campos(app)], valores: e, largo: true, enviar: 'Reenviar para validação',
       async aoEnviar(v) { const { nota, arquivos = [], concluir, ...resto } = v; const novos = await enviarArquivos(app, id, arquivos), todos = [...anexosDe(e), ...novos]; await s.gravar([{ col: 'evidencias', rec: { ...e, ...resto, anexos: todos, anexo: todos[0] || null, versao: resto.versao === e.versao && /^\d+$/.test(e.versao) ? String(Number(e.versao) + 1) : resto.versao, situacao: 'enviada', versoes: [...(e.versoes || []), { versao: e.versao, referencia: e.referencia, ate: hojeISO() }] }, acao: 'complementação', detalhe: nota }]); reabrir(); } });
   });

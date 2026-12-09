@@ -17,7 +17,8 @@ const pedidos404 = [];
 const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (!u.pathname.startsWith(PREFIXO)) { pedidos404.push(u.pathname); res.writeHead(404).end('fora do subdiretório'); return; }
-  let rel = normalize(decodeURIComponent(u.pathname.slice(PREFIXO.length))) || 'index.html'; if (rel === '.' || rel.endsWith('/')) rel = 'index.html';
+  // no Windows normalize() devolve "\"; sem converter, a troca abaixo não casa e o teste abre o Supabase real
+  let rel = normalize(decodeURIComponent(u.pathname.slice(PREFIXO.length))).replaceAll('\\', '/') || 'index.html'; if (rel === '.' || rel.endsWith('/')) rel = 'index.html';
   if (rel === 'js/config.js') rel = 'js/config.example.js'; // os testes rodam sempre no modo local, qualquer que seja a configuração publicada
   try { const dados = await readFile(join(RAIZ, rel)); res.writeHead(200, { 'content-type': MIME[extname(rel)] || 'application/octet-stream' }).end(dados); }
   catch { pedidos404.push(u.pathname); res.writeHead(404).end('não encontrado'); }
@@ -273,7 +274,7 @@ await caso('visão simples: coordenação vê Hoje com ação recomendada; evid�
   // quem aprova recebe o item no topo de "Hoje", com selo na navegação
   await pg.locator('button[data-a="conta"]').tap(); await pg.selectOption('dialog[open] select[data-ac="trocar-perfil"]', 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad' && !document.querySelector('dialog[open]'));
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-item');
-  assert.match(await pg.locator('.hoje-item').first().innerText(), /Aguardando sua validação[\s\S]*CUR-ENF-ACA[\s\S]*Validar/);
+  assert.match(await pg.locator('.hoje-item').first().innerText(), /Aguardando sua validação[\s\S]*CUR-ENF-ACA[\s\S]*Aprovar[\s\S]*Devolver/);
   assert.ok(Number(await pg.locator('.barra-inferior .selo').innerText()) >= 1); assert.match(await pg.locator('.passos').innerText(), /situação do processo/);
   assert.equal(await pg.evaluate(() => globalThis.__app.store.get('indicadores', '3.5').nota), null, 'nenhuma nota foi atribuída por automação');
   await pg.screenshot({ path: join(SAIDA, 'celular-hoje.png') }); await c3.close();
@@ -446,6 +447,85 @@ await caso('modo de equipe: criar conta por convite ou aguardar aprovação; ent
   await pg.click('[data-aba="entrar"]'); await pg.fill('#lg', 'Dois@exemplo.invalid'); await pg.fill('#ls', 'outrasenha7'); await pg.check('#ver-senha'); assert.equal(await pg.getAttribute('#ls', 'type'), 'text');
   await pg.click('#f-login button.primario'); await pg.waitForSelector('text=Projeto ainda sem dados');
   await c3.close();
+});
+
+await caso('modo de equipe (serviço simulado): painel do administrador, anexo no Storage e senha provisória', async () => {
+  const { baseInicial } = await import('../data/seed.js');
+  const base = baseInicial(), linhas = Object.keys(base).filter(c => c !== 'historico').flatMap(col => base[col].map(({ id, v, ...dados }) => ({ col, id, dados: { ...dados, id }, versao: 1 })));
+  const c7 = await nav.newContext({ viewport: { width: 390, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] }); const pg = vigiar(await c7.newPage());
+  await c7.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu' };" }));
+  await c7.route('https://wa.me/**', r => r.fulfill({ contentType: 'text/html', body: 'ok' }));
+  await c7.route('https://exemplo.supabase.co/**', r => r.fulfill({ contentType: 'text/plain', body: 'arquivo fictício' }));
+  await c7.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+    const LINHAS=${JSON.stringify(linhas)}, K='sdk-adm';
+    const ler=()=>JSON.parse(sessionStorage.getItem(K)||'{"chamadas":[],"pend":[{"user_id":"u9","email":"nova@exemplo.invalid","nome":"Pessoa Fictícia","cargo":"Biblioteca","criado_em":"2026-12-08"}],"conv":[],"envios":[],"provisoria":false,"gravados":[]}'), gravar=e=>sessionStorage.setItem(K,JSON.stringify(e));
+    const sessao=()=>({user:{id:'u-adm',email:'adm@exemplo.invalid',user_metadata:{senha_provisoria:ler().provisoria}}});
+    const dados=t=>t==='registros'?LINHAS.concat(ler().gravados):[];
+    const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>({data:t==='membros'?{perfil_id:'admin_inst',papel:'admin',cursos:['*'],ativo:true}:null,error:null}),then:ok=>ok({data:dados(t),error:null})};return q;};
+    export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),
+      rpc:async(fn,a)=>{const e=ler();e.chamadas.push([fn,a]);let data=null;
+        if(fn==='listar_solicitacoes')data=e.pend;
+        if(fn==='aprovar_solicitacao')e.pend=[];
+        if(fn==='criar_convite'){data='ABCDE12345';e.conv=[{codigo:data,perfil_id:a.p_perfil,nota:a.p_nota,criado_em:'2026-12-08',expira_em:'2099-01-01',usado_em:null}]}
+        if(fn==='listar_convites')data=e.conv;
+        if(fn==='revogar_convite')e.conv=[];
+        if(fn==='gravar_lote')for(const o of a.p_ops)e.gravados.push({col:o.col,id:o.id,dados:{...o.dados},versao:(o.v_esperada||0)+1});
+        gravar(e);return{data,error:null}},
+      storage:{from:()=>({upload:async caminho=>{const e=ler();e.envios.push(caminho);gravar(e);return{error:null}},createSignedUrl:async c=>({data:{signedUrl:'https://exemplo.supabase.co/assinada/'+c},error:null})})},
+      auth:{getSession:async()=>({data:{session:sessao()}}),updateUser:async()=>{const e=ler();e.provisoria=false;e.chamadas.push(['updateUser']);gravar(e);return{data:{user:sessao().user},error:null}},signOut:async()=>({})}});` }));
+  const estado = () => pg.evaluate(() => JSON.parse(sessionStorage.getItem('sdk-adm')));
+  // painel do administrador
+  await pg.goto(BASE + '#/admin?sec=perfis'); await pg.waitForSelector('#ac-pend li');
+  await pg.click('#ac-pend [data-k="aprovar"]'); await pg.waitForSelector('.aviso-erro:has-text("Escolha o cargo")');
+  await pg.selectOption('#ac-pend select', 'biblioteca'); await pg.click('#ac-pend [data-k="aprovar"]'); await pg.waitForSelector('#ac-pend :text("Nenhum cadastro aguardando")');
+  await pg.selectOption('#cv-p', 'biblioteca'); await pg.fill('#cv-n', 'teste'); await pg.click('#f-convite button'); await pg.waitForSelector('#ac-conv li');
+  assert.match(await pg.locator('#ac-novo').innerText(), /\?convite=ABCDE12345/);
+  await pg.click('#ac-conv [data-k="copiar"]'); await pg.waitForSelector('.aviso-ok:has-text("Mensagem copiada")');
+  assert.match(await pg.evaluate(() => navigator.clipboard.readText()), /convite=ABCDE12345[\s\S]*Código do convite/);
+  const zap = c7.waitForEvent('page'); await pg.click('#ac-conv [data-k="zap"]'); const z = await zap; await z.waitForURL(/wa\.me\/\?text=/); await z.close();
+  await pg.click('#ac-conv [data-k="revogar"]'); await pg.waitForSelector('#ac-conv :text("Nenhum convite gerado")');
+  await pg.fill('#rs-e', ' Nova@Exemplo.invalid '); await pg.fill('#rs-s', 'provisoria1'); await pg.click('#f-senha-adm button'); await pg.waitForSelector('.aviso-ok:has-text("Senha provisória definida")');
+  let e = await estado(); assert.deepEqual(e.chamadas.find(c => c[0] === 'redefinir_senha')[1], { p_projeto: 'integra-cu', p_email: 'nova@exemplo.invalid', p_senha: 'provisoria1' });
+  assert.equal(e.chamadas.find(c => c[0] === 'aprovar_solicitacao')[1].p_perfil, 'biblioteca');
+  // anexo: identificador único (não sequencial), caminho dentro da pasta da evidência e abertura em nova aba
+  await pg.goto(BASE + '#/evidencias'); await pg.locator('button[data-a="nova-evidencia"]').click(); const f = pg.locator('dialog[open] form.formulario');
+  await f.locator('[name=titulo]').fill('Anexo fictício'); await f.locator('[name=arquivos]').setInputFiles([{ name: 'ata da reunião.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') }]); await enviarForm(pg);
+  await pg.waitForFunction(() => globalThis.__app.store.lista('evidencias').length === 1);
+  const id = await pg.evaluate(() => globalThis.__app.store.lista('evidencias')[0].id); assert.match(id, /^EV-[A-Z0-9]+-[A-Z0-9]{4}$/);
+  e = await estado(); assert.match(e.envios[0], new RegExp(`^integra-cu/${id}/\\d+-ata_da_reuni_o\\.pdf$`));
+  await fecharDialogos(pg); await pg.evaluate(i => globalThis.__app.abrirEvidencia(i), id);
+  const aba = c7.waitForEvent('page'); await pg.locator('dialog[open] [data-ae="abrir-anexo"]').click(); const nova = await aba; await nova.waitForURL(/assinada\/integra-cu\//); await nova.close();
+  // senha provisória: obriga a trocar antes de ver qualquer tela
+  await pg.evaluate(() => { const s = JSON.parse(sessionStorage.getItem('sdk-adm')); s.provisoria = true; sessionStorage.setItem('sdk-adm', JSON.stringify(s)); });
+  await pg.goto(BASE + '#/hoje'); await pg.reload(); await pg.waitForSelector('#f-senha'); assert.match(await pg.locator('#conteudo').innerText(), /senha provisória/);
+  assert.equal(await pg.locator('.hoje-topo').count(), 0);
+  await pg.fill('#s1', 'minhasenha9'); await pg.fill('#s2', 'minhasenha9'); await pg.click('#f-senha button.primario'); await pg.waitForSelector('.hoje-topo');
+  await c7.close();
+});
+
+await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
+  const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  await pg.evaluate(async () => { const s = globalThis.__app.store;
+    for (const id of ['PLN-05', 'PLN-06']) await s.gravar([{ col: 'cartoes', rec: { ...s.get('cartoes', id), fase: 'validacao', aprovador: 'coord_acad', evidencias: ['EV-T' + id] }, acao: 'envio à validação' },
+      { col: 'evidencias', rec: { id: 'EV-T' + id, v: 0, titulo: 'Evidência fictícia ' + id, classificacao: 'restrito', responsavel: 'cpa', situacao: 'enviada', anexos: [], requisitos: [], indicadores: [], cursos: [], versoes: [] }, acao: 'envio de evidência' }]); });
+  await pg.setViewportSize({ width: 390, height: 800 }); await pg.goto(BASE + '#/hoje?todos=1'); const item = id => pg.locator('.hoje-item', { hasText: id });
+  await item('PLN-05').scrollIntoViewIfNeeded(); await pg.screenshot({ path: join(SAIDA, 'celular-hoje-aprovar.png') });
+  await item('PLN-05').getByRole('button', { name: /Aprovar/ }).click();
+  const dl = pg.locator('dialog[open]'); await dl.locator('[name=aceiteVerificado]').waitFor();
+  await dl.getByRole('button', { name: 'Evidência fictícia PLN-05' }).click(); await pg.waitForSelector('dialog[open] dl.ficha'); await pg.locator('dialog[open] .dlg-cab [data-fechar]').last().click();
+  await enviarForm(pg); await pg.waitForSelector('dialog[open] .f-erro:not([hidden])'); assert.equal(await fase(pg, 'PLN-05'), 'validacao', 'sem conferir o critério não aprova');
+  await pg.locator('dialog[open] [name=aceiteVerificado]').check(); await enviarForm(pg);
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-05').fase === 'concluido' && globalThis.__app.store.get('evidencias', 'EV-TPLN-05').situacao === 'aceita');
+  await item('PLN-06').getByRole('button', { name: /Devolver/ }).click(); await pg.locator('dialog[open] [name=justificativa]').fill('Falta o período (fictício).'); await enviarForm(pg);
+  await pg.waitForFunction(() => globalThis.__app.store.get('cartoes', 'PLN-06').fase === 'execucao');
+  await pg.evaluate(() => globalThis.__app.abrirCartao('PLN-06')); await pg.waitForSelector('dialog[open] .resumo');
+  assert.match(await pg.locator('dialog[open] .bloqueio').innerText(), /Devolvido: Falta o período/);
+  assert.equal(await pg.locator('dialog[open] details.mais dl.ficha').isVisible(), false);
+  await pg.locator('dialog[open] details.mais > summary').click(); assert.equal(await pg.locator('dialog[open] details.mais dl.ficha').isVisible(), true);
+  assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sem rolagem lateral');
+  await pg.screenshot({ path: join(SAIDA, 'celular-cartao.png') }); await fecharDialogos(pg);
+  await c8.close();
 });
 
 assert.deepEqual(errosJS, [], 'sem erros de script durante os testes');

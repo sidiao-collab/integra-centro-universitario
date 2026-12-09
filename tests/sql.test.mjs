@@ -197,3 +197,11 @@ test('SQL 9. Direção Acadêmica e administrador concluem entrega de outro apro
     await lote(quem, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]); assert.equal((await ler(U.acad, 'cartoes', id)).dados.fase, 'concluido');
   }
 });
+
+test('SQL 10. número repetido de evidência é recusado, mesmo para quem não enxerga a primeira (por isso o identificador não pode ser sequencial)', async () => {
+  assert.equal(await ler(U.enf, 'evidencias', 'EV-0001'), undefined, 'a restrita da Odontologia não aparece para a Enfermagem');
+  const ev = { id: 'EV-0001', titulo: 'fictícia', classificacao: 'restrito', responsavel: 'coord_enf', situacao: 'enviada' };
+  await assert.rejects(lote(U.enf, [op('evidencias', ev, 0, 'envio de evidência')]), /CONFLITO:evidencias:EV-0001/);
+  // um arquivo enviado nessa pasta ficaria legível para a dona do número
+  assert.equal(await como(U.odo, async () => (await db.query(`select app.pode_ler_anexo('${P}/EV-0001/da-enfermagem.pdf') as ok`)).rows[0].ok), true);
+});

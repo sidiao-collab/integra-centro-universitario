@@ -1,0 +1,114 @@
+# Assistente de IA: proposta de desenho (não implantado)
+
+Situação em 08/12/2026: **proposta para decisão**. Nada foi criado no Supabase, nenhuma chave existe e o site não chama IA.
+
+## 1. O que faz na primeira versão
+
+Três botões dentro da tarefa, sem conversa aberta:
+
+| Botão | Entra | Sai |
+|---|---|---|
+| Explicar o que entregar | texto da tarefa | passos em linguagem simples |
+| Rascunhar o documento | texto da tarefa | esqueleto com campos em branco para preencher |
+| Conferir antes de enviar | texto da tarefa + descrição curta digitada pela pessoa | o que parece faltar frente ao critério de aceite |
+
+**O que nunca faz:** aprovar, concluir, atribuir nota, marcar requisito, estimar chance de deferimento, gravar qualquer
+registro ou ler anexo. A resposta aparece na tela marcada como "rascunho gerado por IA: confira antes de usar".
+
+## 2. Caminho de um pedido
+
+```
+Navegador ──(token do usuário + { acao, cartaoId, texto? })──▶ Edge Function "assistente"
+                                                                │ 1. confere o token e a designação ativa
+                                                                │ 2. lê a tarefa COM o token do usuário (RLS vale)
+                                                                │ 3. monta o pedido só com campos permitidos
+                                                                │ 4. recusa texto com CPF, e-mail ou telefone
+                                                                │ 5. confere o limite diário
+                                                                ▼
+                                                          API da Anthropic
+```
+
+- O navegador nunca envia o conteúdo da tarefa, só o identificador. Quem monta o pedido é o servidor.
+- A função **não usa a chave `service_role`** para ler dados: a chave de serviço ignora a RLS.
+- Papel `leitor` não usa o assistente.
+- Resposta exibida como texto escapado, nunca como HTML.
+- O texto da tarefa e o digitado são tratados como dado, não como instrução ao modelo.
+
+**Campos que podem sair:** código, título, descrição, entrega pedida, critério de aceite, subtarefas, códigos de indicador
+e requisito e a síntese do catálogo.
+
+**Campos que nunca saem:** nomes e designações, e-mails, comentários, decisões, evidências (título, link ou arquivo),
+histórico, respostas de pessoas e qualquer coisa do Storage.
+
+## 3. A chave
+
+- Criada pela instituição no Console da Anthropic, em um *workspace* só para este sistema, com limite de gasto mensal.
+- Gravada **pela própria pessoa responsável** em Supabase › Edge Functions › Secrets, como `ANTHROPIC_API_KEY`.
+  Não vai para o repositório (que é público), para `js/config.js`, para o navegador nem para conversa ou e-mail.
+- Troca: gerar nova, substituir o segredo e revogar a antiga.
+- CORS da função restrito a `https://sidiao-collab.github.io`. CORS não é autenticação; a barreira é o token.
+
+## 4. Chamada
+
+```ts
+const client = new Anthropic(); // lê ANTHROPIC_API_KEY do segredo
+const r = await client.beta.messages.create({
+  model: 'claude-opus-5-5',
+  max_tokens: 4000,
+  output_config: { effort: 'low' },
+  betas: ['server-side-fallback-2026-07-01'],
+  fallbacks: 'default',          // se o modelo recusar, outro atende o mesmo pedido
+  system: REGRAS,                // pt-BR, não inventar dado/data/citação, não estimar deferimento
+  messages: [{ role: 'user', content: pedido }],
+});
+// conferir r.stop_reason ('refusal', 'max_tokens') antes de mostrar o texto
+```
+
+Sem arquivos (Files API), sem lote, sem ferramentas e sem busca na web: esses recursos guardam dados por mais tempo ou
+abrem caminho que este uso não precisa.
+
+## 5. Custo (estimativa, não medição)
+
+Supondo 6 mil tokens de entrada e 1,5 mil de saída por pedido, e 500 pedidos por mês:
+
+| Modelo | Preço por milhão (entrada / saída) | Por pedido | Por mês |
+|---|---|---|---|
+| Claude Opus 5.5 (proposto) | US$ 4 / US$ 20 | ≈ US$ 0,054 | ≈ US$ 27 |
+| Claude Haiku 5.5 (mais barato) | US$ 0,10 / US$ 0,50 | ≈ US$ 0,0014 | ≈ US$ 0,70 |
+
+Trocar para o mais barato é decisão de quem paga, depois de comparar as respostas em tarefas reais.
+Limite sugerido: 20 pedidos por pessoa por dia.
+
+## 6. LGPD
+
+Desenho para que **nenhum dado pessoal seja enviado**. Ainda assim há pontos para o Jurídico e o encarregado (DPO):
+
+| Ponto | Situação |
+|---|---|
+| Transferência internacional (LGPD, art. 33; Resolução CD/ANPD nº 19/2024) | A API só processa em `us` ou `global` e armazena nos EUA: **não há opção Brasil**. Conferir o contrato e o aditivo de tratamento de dados da Anthropic quanto ao mecanismo de transferência (não verificado aqui). |
+| Retenção na Anthropic | Entradas e saídas apagadas em até 30 dias no padrão comercial, salvo exigência legal ou violação de uso; conteúdo sinalizado pode ficar até 2 anos. Retenção zero só por contrato. |
+| Treinamento | Dado retido não é usado para treinar modelos sem permissão expressa. |
+| Necessidade (art. 6º, III) | Lista fechada de campos (seção 2). |
+| Texto digitado | É o único caminho por onde dado pessoal pode escapar: filtro de CPF/e-mail/telefone e aviso na tela. O filtro **não reconhece nomes**. Alternativa mais segura: lançar a v1 só com os dois primeiros botões, sem campo de texto. |
+| Registro das operações (art. 37) | Guardar quem, quando, ação, tarefa e quantidade de tokens. **Nunca** o texto enviado ou recebido. |
+| Decisão automatizada (art. 20) | Não há: a IA não decide nem grava. |
+| Relatório de impacto (art. 38) | Avaliar com o encarregado se este uso pede um. |
+| Transparência | Aviso na primeira utilização e linha na política de privacidade. |
+
+Fontes técnicas (conferidas em 08/12/2026):
+[retenção e dados](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) ·
+[prazo comercial](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) ·
+[residência de dados](https://platform.claude.com/docs/en/manage-claude/data-residency).
+
+## 7. O que a implantação vai exigir
+
+1. **SQL no Supabase** (futura `0005`): tabela `ia_usos` e função que conta o limite diário, ambas fechadas para `anon`.
+2. Publicar a Edge Function e gravar o segredo.
+3. Os botões no cartão, escondidos enquanto a função não responder.
+4. Testes: leitor e conta sem designação recusados; campos proibidos nunca no pedido; filtro de dado pessoal; limite diário.
+
+## 8. Decisões antes de começar
+
+- [ ] A instituição aceita processamento fora do Brasil para texto de planejamento, sem dado pessoal?
+- [ ] Quem paga, quem guarda a chave e qual o teto mensal?
+- [ ] Começar sem campo de texto livre (recomendado)?

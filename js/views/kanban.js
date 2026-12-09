@@ -45,8 +45,7 @@ function cartaoHTML(app, c) {
   return `<li class="cartao pri-${c.prioridade}${c.bloqueio ? ' bloqueado' : ''}" draggable="${dest.length ? 'true' : 'false'}" tabindex="0" data-id="${c.id}" aria-label="${esc(c.id)}: ${esc(c.titulo)}. ${esc(ROTULO_FASE[c.fase])}${c.bloqueio ? '. Bloqueado' : ''}">
     <div class="cartao-topo"><span class="cid">${esc(c.id)}</span>${c.bloqueio ? chip('⛔ Bloqueado', 'bloq', c.bloqueio.motivo) : ''}${c.critico ? chip('crítico', 'forte') : ''}</div>
     <button class="cartao-titulo link" data-a="cartao" data-id="${c.id}">${esc(c.titulo.length > 120 ? c.titulo.slice(0, 118) + '…' : c.titulo)}</button>
-    <div class="cartao-chips">${(() => { const t = [...c.cursos.map(id => chip(app.store.get('cursos', id)?.nome || id, 'curso')), ...c.indicadores.map(i => chip(i, 'ind')), ...c.requisitos.map(i => chip(i, 'ind'))]; return t.slice(0, 3).join('') + (t.length > 3 ? chip('+' + (t.length - 3), '', 'mais vínculos no cartão') : ''); })()}${c.risco === 'alto' ? chip(RISCO[c.risco], 'risco-' + c.risco) : ''}</div>
-    <div class="cartao-raci"><span>Faz: ${app.pessoa(c.executor)}</span><span>Aprova: ${app.pessoa(c.aprovador)}</span></div>
+    <div class="cartao-raci"><span>${c.fase === 'validacao' ? 'Aprova: ' + app.pessoa(c.aprovador) : 'Faz: ' + app.pessoa(c.executor)}</span></div>
     <div class="cartao-pe"><span class="${venc ? 'vencido' : ''}">${d ? (venc ? '⚠ venceu em ' : 'prazo ') + fmtData(d) : 'sem prazo'}</span>
       ${dest.length ? `<label class="mover">Mover <select data-ac="mover" data-id="${c.id}" aria-label="Mover ${esc(c.id)} para"><option value="">—</option>${dest.map(x => `<option value="${x}">${esc(ROTULO_FASE[x])}</option>`).join('')}</select></label>` : ''}</div>
   </li>`;
@@ -130,7 +129,9 @@ export async function mover(app, id, destino, focar = false) {
   if (previa.tipo === 'devolucao' || previa.tipo === 'reabertura') {
     dialogoForm({ titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) });
   } else if (previa.tipo === 'aprovacao') {
-    dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p>Evidências vinculadas: ${c.evidencias.length}. Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
+    const evs = c.evidencias.map(e => s.get('evidencias', e)).filter(Boolean);
+    const listaEv = evs.length ? `<ul class="lista">${evs.map(e => `<li><button type="button" class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.titulo || e.id)}</button> ${chipEv(e.situacao)}</li>`).join('')}</ul>` : '<p><strong>⚠ Nenhuma evidência vinculada.</strong></p>';
+    dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p><strong>Evidências (toque para abrir):</strong></p>${listaEv}<p>Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
       campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area' }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) });
   } else { try { await efetivar(); } catch (e) { toast(e.conflito ? 'Outra pessoa moveu este cartão. Nada foi gravado.' : e.message, 'erro'); } }
 }
@@ -180,14 +181,29 @@ export function abrirCartao(app, id) {
   const dest = destinosPossiveis(c, p, regras), hist = s.historicoDe('cartoes', id);
   const evs = c.evidencias.map(e => s.get('evidencias', e)).filter(Boolean);
   const corpo = `
-    <p class="meta">${chip(ROTULO_FASE[c.fase], 'fase-' + c.fase)} ${chip(TIPOS[c.tipo] || c.tipo)} ${chip(RISCO[c.risco], 'risco-' + c.risco)} ${chip('prioridade ' + c.prioridade)} ${c.critico ? chip('crítico', 'forte') : ''} ${c.arquivado ? chip('arquivado', 'alerta') : ''} ${c.decisaoDirecao ? chip('decisão da Direção', '') : ''}</p>
+    <p class="meta">${chip(ROTULO_FASE[c.fase], 'fase-' + c.fase)} ${c.critico ? chip('crítico', 'forte') : ''} ${c.arquivado ? chip('arquivado', 'alerta') : ''}</p>
+    <p class="resumo"><strong>Faz:</strong> ${app.pessoa(c.executor)} · <strong>Aprova:</strong> ${app.pessoa(c.aprovador)} · <strong>Prazo:</strong> ${fmtData(c.prazoOficial || c.prazoInterno)}</p>
+    ${c.fase === 'execucao' && c.decisoes.at(-1)?.tipo === 'devolução' ? `<div class="bloqueio" role="note"><strong>↩ Devolvido:</strong> ${esc(c.decisoes.at(-1).texto)}</div>` : ''}
     ${c.executor === p.id && c.fase !== 'concluido' && c.fase !== 'validacao' ? `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">${esc(acaoDoExecutor(c).rotulo)}</p><p class="rec-motivo">${faltaParaValidacao(c).length ? 'Para ir à aprovação falta: ' + esc(faltaParaValidacao(c).join('; ')) + '. Na última subtarefa o envio é automático.' : c.fase === 'execucao' ? 'Tudo pronto para enviar a quem aprova.' : 'Enviar a primeira evidência inicia a tarefa automaticamente.'}</p></div>${acaoDoExecutor(c).tipo === 'cartao' ? '' : `<button class="btn primario" data-ak="${acaoDoExecutor(c).tipo === 'nova-ev' ? 'nova-ev' : 'mover'}" data-d="validacao">${esc(acaoDoExecutor(c).rotulo)}</button>`}</aside>` : ''}
     ${c.fase === 'validacao' && podeAprovar(p, c) ? `<aside class="recomendacao" aria-label="Recomendação"><div><p class="rec-rotulo">Recomendação</p><p class="rec-texto">Conferir o critério de aceite e decidir</p><p class="rec-motivo">${esc(c.aceite || 'Sem critério definido.')} ${termo('aceite')}</p></div></aside>` : ''}
     ${c.bloqueio ? `<div class="bloqueio" role="note"><strong>⛔ Bloqueado</strong> — ${esc(c.bloqueio.motivo)}<br>Dependência: ${esc(c.bloqueio.dependencia || '—')} · Desbloqueio: ${app.pessoa(c.bloqueio.responsavel)} · Revisão: ${fmtData(c.bloqueio.revisao)}</div>` : ''}
     ${c.descricao ? `<p>${esc(c.descricao)}</p>` : ''}
     <div class="entrega"><p><strong>O que entregar:</strong> ${esc(c.produto || c.titulo)}</p><p><strong>Como será conferido:</strong> ${esc(c.aceite || 'critério de aceite não definido')}</p>${blocoExemplos(app, c, { aberto: !['validacao', 'concluido'].includes(c.fase) })}</div>
+    <h3>Subtarefas (${c.subtarefas.filter(x => x.ok).length}/${c.subtarefas.length})</h3>
+    <ul class="subtarefas">${c.subtarefas.map((t, i) => `<li><label><input type="checkbox" data-ak="sub" data-i="${i}"${t.ok ? ' checked' : ''}${edita ? '' : ' disabled'}> ${esc(t.t)}</label></li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>
+    ${edita ? '<form class="inline-form" data-ak="nova-sub"><input name="t" placeholder="Nova subtarefa" maxlength="200" aria-label="Nova subtarefa"><button class="btn mini">Adicionar</button></form>' : ''}
+    <h3>Evidências (${evs.length})</h3>
+    <ul class="lista">${evs.map(e => `<li><button class="link" data-a="evidencia" data-id="${e.id}">${e.id}</button> ${chipEv(e.situacao)}</li>`).join('') || '<li class="mudo">Nenhuma evidência vinculada.</li>'}</ul>
+    ${edita ? '<button class="btn" data-ak="nova-ev">Enviar evidência</button>' : ''}
+    <div class="f-acoes">
+      ${dest.map(d => `<button class="btn${d === 'concluido' ? ' primario' : ''}" data-ak="mover" data-d="${d}">${c.fase === 'validacao' && d === 'execucao' ? '↩ Devolver ao executor' : d === 'concluido' ? '✔ Validar e concluir' : c.fase === 'concluido' ? '↺ Reabrir' : d === 'validacao' ? '➜ Enviar à validação' : 'Mover para ' + esc(ROTULO_FASE[d])}</button>`).join('')}
+      ${edita || ehGestor(p) ? '<button class="btn" data-ak="editar">Editar</button>' : ''}
+      ${edita && c.fase !== 'concluido' ? `<button class="btn" data-ak="bloqueio">${c.bloqueio ? 'Registrar desbloqueio' : 'Bloquear'}</button>` : ''}
+      ${ehGestor(p) ? `<button class="btn" data-ak="arquivar">${c.arquivado ? 'Desarquivar' : 'Arquivar'}</button>` : ''}
+    </div>
+    <details class="mais"><summary>Mais detalhes (vínculos, decisões, comentários${c.comentarios.length ? ': ' + c.comentarios.length : ''})</summary>
+    <p class="meta">${chip(TIPOS[c.tipo] || c.tipo)} ${chip(RISCO[c.risco], 'risco-' + c.risco)} ${chip('prioridade ' + c.prioridade)} ${c.decisaoDirecao ? chip('decisão da Direção', '') : ''}</p>
     <dl class="ficha">
-      <dt>Quem faz</dt><dd>${app.pessoa(c.executor)}</dd><dt>Quem aprova</dt><dd>${app.pessoa(c.aprovador)}</dd>
       <dt>Consultados</dt><dd>${c.consultados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd><dt>Informados</dt><dd>${c.informados.map(x => app.pessoa(x)).join(' · ') || '—'}</dd>
       <dt>Prazo interno</dt><dd>${fmtData(c.prazoInterno)} <small>(${esc(c.origemPrazo || 'sem origem')})</small></dd><dt>Prazo oficial</dt><dd>${fmtData(c.prazoOficial)}</dd>
       <dt>Requisitos</dt><dd>${c.requisitos.map(r => `<a href="${app.link('elegibilidade', { req: r })}" data-fechar>${r}</a>`).join(' · ') || '—'}</dd>
@@ -195,24 +211,12 @@ export function abrirCartao(app, id) {
       <dt>Cursos</dt><dd>${c.cursos.map(x => `<a href="${app.link('cursos', { c: x })}" data-fechar>${esc(s.get('cursos', x)?.nome || x)}</a>`).join(' · ') || '—'}</dd>
       <dt>Ambiente</dt><dd>${esc(c.ambiente || '—')}</dd>
       <dt>Dependências</dt><dd>${c.dependencias.map(d => `<button class="link" data-a="cartao" data-id="${d}">${d}</button>`).join(' · ') || '—'}</dd>
-      <dt>Produto</dt><dd>${esc(c.produto || '—')}</dd><dt>Critério de aceite</dt><dd>${esc(c.aceite || '—')}</dd>
       <dt>Recurso</dt><dd>${esc(c.recurso || '—')}</dd>
     </dl>
-    <h3>Subtarefas (${c.subtarefas.filter(x => x.ok).length}/${c.subtarefas.length})</h3>
-    <ul class="subtarefas">${c.subtarefas.map((t, i) => `<li><label><input type="checkbox" data-ak="sub" data-i="${i}"${t.ok ? ' checked' : ''}${edita ? '' : ' disabled'}> ${esc(t.t)}</label></li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>
-    ${edita ? '<form class="inline-form" data-ak="nova-sub"><input name="t" placeholder="Nova subtarefa" maxlength="200" aria-label="Nova subtarefa"><button class="btn mini">Adicionar</button></form>' : ''}
-    <h3>Evidências (${evs.length})</h3>
-    <ul class="lista">${evs.map(e => `<li><button class="link" data-a="evidencia" data-id="${e.id}">${e.id}</button> ${chipEv(e.situacao)}</li>`).join('') || '<li class="mudo">Nenhuma evidência vinculada.</li>'}</ul>
-    ${edita ? '<button class="btn" data-ak="nova-ev">Enviar evidência</button>' : ''}
     <h3>Decisões</h3><ul class="hist">${c.decisoes.map(d => `<li>${fmtQuando(d.quando)} · ${app.pessoa(d.quem)} · <strong>${esc(d.tipo)}</strong> — ${esc(d.texto)}</li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>
     <h3>Comentários</h3><ul class="hist">${c.comentarios.map(d => `<li>${fmtQuando(d.quando)} · ${app.pessoa(d.quem)} — ${esc(d.texto)}</li>`).join('') || '<li class="mudo">Nenhum.</li>'}</ul>
     ${comenta ? '<form class="inline-form" data-ak="comentar"><input name="t" placeholder="Comentário" maxlength="1000" aria-label="Comentário" required><button class="btn mini">Comentar</button></form>' : ''}
-    <div class="f-acoes">
-      ${dest.map(d => `<button class="btn${d === 'concluido' ? ' primario' : ''}" data-ak="mover" data-d="${d}">${c.fase === 'validacao' && d === 'execucao' ? '↩ Devolver ao executor' : d === 'concluido' ? '✔ Validar e concluir' : c.fase === 'concluido' ? '↺ Reabrir' : d === 'validacao' ? '➜ Enviar à validação' : 'Mover para ' + esc(ROTULO_FASE[d])}</button>`).join('')}
-      ${edita || ehGestor(p) ? '<button class="btn" data-ak="editar">Editar</button>' : ''}
-      ${edita && c.fase !== 'concluido' ? `<button class="btn" data-ak="bloqueio">${c.bloqueio ? 'Registrar desbloqueio' : 'Bloquear'}</button>` : ''}
-      ${ehGestor(p) ? `<button class="btn" data-ak="arquivar">${c.arquivado ? 'Desarquivar' : 'Arquivar'}</button>` : ''}
-    </div>
+    </details>
     <details><summary>Histórico de mudanças (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
   const dl = dialogo({ titulo: `${c.id} · ${c.titulo}`, corpo, largo: true });
   const reabrir = () => { dl.fechar(); abrirCartao(app, id); };

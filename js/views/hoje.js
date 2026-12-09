@@ -1,7 +1,7 @@
 // Tela "Hoje": a tela inicial de cada pessoa. Poucos itens, em ordem de urgência, cada um com UMA ação recomendada.
 import { esc, chip, hojeISO, fmtData } from '../ui.js';
 import { itensHoje, GRUPOS_HOJE, proximosPassos, estadoDe, urgentes } from '../logic/recomendacoes.js';
-import { ehGestor } from '../logic/fluxo.js';
+import { ehGestor, destinosPossiveis } from '../logic/fluxo.js';
 import { comCargos, botaoAcao, termo } from './comum.js';
 import { resumoElegibilidade } from '../logic/elegibilidade.js';
 import { checklistDe, barra } from './checklist.js';
@@ -20,11 +20,20 @@ export function render(app) {
   const feitas = e.cartoes.filter(c => c.executor === p.id && c.fase === 'concluido').length, emVal = e.cartoes.filter(c => c.executor === p.id && c.fase === 'validacao' && !c.arquivado).length;
   const segunda = new Date(hoje + 'T12:00:00').getDay() === 1, chk = checklistDe(app), meuProg = progressoDe(p.id, chk);
 
+  /** Quem pode concluir a entrega decide daqui mesmo; a conferência do critério continua obrigatória no diálogo. */
+  const decisao = it => {
+    if (it.grupo !== 'validar' || it.acao.tipo !== 'cartao') return '';
+    const c = app.store.get('cartoes', it.acao.alvo), dest = destinosPossiveis(c, p, e.meta.regras);
+    if (!dest.includes('concluido')) return '';
+    const botao = (d, rot, cls = '') => `<button class="btn${cls}" data-a="mover-para" data-id="${esc(c.id)}" data-d="${d}">${rot}</button>`;
+    return botao('concluido', '✔ Aprovar', ' primario') + (dest.includes('execucao') ? botao('execucao', '↩ Devolver') : '') + `<button class="btn" data-a="cartao" data-id="${esc(c.id)}">Ver detalhes</button>`;
+  };
+
   const item = (it, n) => { const [rot, cls] = GRUPOS_HOJE[it.grupo]; return `<li class="hoje-item g-${cls}">
       <div class="hoje-cab"><span class="hoje-n" aria-hidden="true">${n}</span>${chip(rot, 'g-' + cls)}<span class="cid">${esc(it.id)}</span></div>
       <p class="hoje-titulo">${esc(it.titulo)}</p>
       <p class="hoje-motivo">${comCargos(app, it.motivo)}</p>
-      <div class="f-acoes">${botaoAcao(app, it.acao)}${['cartao', 'nova-ev', 'mover'].includes(it.acao.tipo) && it.acao.tipo !== 'cartao' ? `<button class="btn" data-a="cartao" data-id="${esc(it.acao.alvo)}">Ver detalhes</button>` : ''}</div>
+      <div class="f-acoes">${decisao(it) || botaoAcao(app, it.acao) + (['nova-ev', 'mover'].includes(it.acao.tipo) ? `<button class="btn" data-a="cartao" data-id="${esc(it.acao.alvo)}">Ver detalhes</button>` : '')}</div>
     </li>`; };
 
   return `<section class="painel hoje-topo"><p class="sobre">${esc(p.cargo)} · ${fmtData(hoje)}</p>

@@ -81,6 +81,24 @@ Todas as massas de teste são fictícias e existem apenas dentro dos arquivos de
 | Aprovar a tarefa aceita as evidências dela na mesma decisão | interface | aprovado |
 | Envio real do arquivo ao Storage do Supabase e abertura por URL assinada | — | **não exercitado** (os testes rodam no modo local, que registra só o nome do arquivo) |
 
+## Rodada de 08/12/2026 (Windows): correções, cartão enxuto e aprovação na tela Hoje
+
+Node 24 e Google Chrome instalado (`CHROME=C:/Program Files/Google/Chrome/Application/chrome.exe`).
+Lógica 29/29, SQL 10/10, interface 21/21.
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| No Windows a suíte de interface abria a configuração real de equipe (separador `\` no caminho): 2 de 19 casos passavam | interface | corrigido |
+| Identificador de evidência sequencial colidia com evidências que a pessoa não enxerga; no modo de equipe passou a ser único | SQL 10 · interface (serviço simulado) | corrigido |
+| Painel do administrador (aprovar, gerar, copiar, WhatsApp e cancelar convite, senha provisória), envio e abertura de anexo, troca obrigatória da senha | interface (serviço simulado) | aprovado |
+| Projeto real, somente leitura: cadastro aberto e confirmação de e-mail desligada; funções da 0004 recusam quem não está logado; bucket privado com as duas políticas; função de senha com permissão sobre `auth.users` e `crypt` disponível | consultas | conferido |
+| Aprovar e devolver direto da tela Hoje (390 px); cartão aberto mostra o essencial e guarda o restante em "Mais detalhes" | interface | aprovado |
+| Tela Hoje não repete a evidência de uma tarefa já listada, nem a de tarefa devolvida | interface | corrigido |
+| `npm run arquivo-unico` não rodava no Windows (caminho montado com `URL.pathname`) | execução | corrigido |
+
+**Continua sem execução no Supabase real, com pessoa logada:** envio e abertura de arquivo no Storage e senha provisória
+(em 08/12/2026 o bucket não tinha arquivo algum e nenhuma senha provisória havia sido definida). Convite já foi usado uma vez.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |

@@ -91,6 +91,8 @@ export function itensHoje(perfil, e, hoje) {
   const validaEv = perfil.papel === 'validador' || perfil.papel === 'gestor';
   for (const x of e.evidencias.filter(x => x.situacao === 'enviada' && x.responsavel !== eu)) {
     const donos = e.cartoes.filter(c => (c.evidencias || []).includes(x.id));
+    // a tarefa já está na lista (aprovar a tarefa aceita a evidência) ou voltou para quem faz: não repetir
+    if (donos.some(c => vistos.has(c.id) || (c.fase === 'execucao' && ultimaDecisao(c)?.tipo === 'devolução'))) continue;
     if (donos.some(c => c.aprovador === eu) || (validaEv && !donos.length))
       add('validar', x.id, { id: x.id, titulo: x.titulo, motivo: `Evidência enviada por {${x.responsavel}} aguarda aceite.`, acao: { rotulo: 'Avaliar evidência', tipo: 'evidencia', alvo: x.id } });
   }

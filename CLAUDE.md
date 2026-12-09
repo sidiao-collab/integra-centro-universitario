@@ -48,5 +48,8 @@ Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
 
 - Acesso por e-mail e senha; cadastro por convite (código) ou aprovação do administrador. Sem envio de e-mail.
 - Entrega em um passo: título + anexo (ou link) → tarefa vai para aprovação; aprovar aceita as evidências junto.
-- **Não exercitado no Supabase real**: upload de anexos (Storage), painel de convites/aprovações, senha provisória.
-- Ideias em aberto: assistente de IA (exige Edge Function com a chave guardada no servidor e decisão sobre LGPD), lembretes por e-mail/WhatsApp, cartão de tarefa mais enxuto, aprovar direto da tela Hoje.
+- Aprovar e devolver direto da tela Hoje; cartão de tarefa com o essencial e o resto em "Mais detalhes".
+- **Não exercitado no Supabase real**: upload e abertura de anexos (Storage) e senha provisória. Convite e aprovação: uso parcial.
+- No modo de equipe a pessoa não vê as evidências restritas dos outros: nunca gerar identificador sequencial a partir da lista visível.
+- Ideias em aberto: assistente de IA (exige Edge Function com a chave guardada no servidor e decisão sobre LGPD), lembretes por e-mail/WhatsApp.
+- Assistente de IA: proposta em `docs/ASSISTENTE-IA.md`, **não implantada**, aguardando decisões da instituição.
