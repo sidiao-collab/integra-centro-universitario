@@ -68,11 +68,13 @@ function moldura(titulo, blocos) {
 }
 
 /** Um e-mail para uma pessoa sobre um evento. `papel` é o papel dela nesse evento (executor, aprovador, informado...). */
-export function montarAviso(ev, papel, cargo) {
+export function montarAviso(ev, papel, cargo, opcoes = {}) {
   const titulo = (ASSUNTO[ev.tipo] || (id => `Movimentação em ${id}`))(ev.alvo);
   const blocos = [{ rotulo: 'O que aconteceu', texto: oQueAconteceu(ev, cargo) }];
   const t = String(ev.dados?.texto || '').trim();
-  if (t && ROTULO_TEXTO[ev.tipo]) blocos.push({ rotulo: ROTULO_TEXTO[ev.tipo], texto: `“${t}”` });
+  // Texto digitado vai no e-mail, salvo: evidência restrita/sigilosa (sem_texto) ou chave de emergência (AVISOS_SEM_TEXTO=sim).
+  if (ROTULO_TEXTO[ev.tipo] && (opcoes.semTexto || ev.dados?.sem_texto)) blocos.push({ rotulo: ROTULO_TEXTO[ev.tipo], texto: 'O texto está no sistema. Abra o item para ler.' });
+  else if (t && ROTULO_TEXTO[ev.tipo]) blocos.push({ rotulo: ROTULO_TEXTO[ev.tipo], texto: `“${t}”` });
   blocos.push({ rotulo: 'O que fazer agora', texto: proximoPasso(ev, papel) });
   return { assunto: 'Integra CU: ' + titulo, ...moldura(titulo, blocos) };
 }

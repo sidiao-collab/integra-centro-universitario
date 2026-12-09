@@ -109,6 +109,8 @@ export function dialogo({ titulo, corpo, largo = false }) {
 }
 
 /** Diálogo com formulário; `aoEnviar(valores)` pode lançar erro (exibido no próprio formulário). */
+/** Aviso nos campos de texto livre que seguem por e-mail aos envolvidos (LGPD: sem dados pessoais de estudantes). */
+export const AVISO_EMAIL = 'Este texto também vai por e-mail para quem acompanha a tarefa. Não digite nome, CPF nem dados de estudantes.';
 export function dialogoForm({ titulo, campos, valores, enviar, intro = '', aoEnviar, largo }) {
   const dl = dialogo({ titulo, corpo: (intro ? `<div class="intro">${intro}</div>` : '') + formulario(campos, valores, { enviar }), largo });
   const form = $('form', dl.el), erro = $('.f-erro', form);

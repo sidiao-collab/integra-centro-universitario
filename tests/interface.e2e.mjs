@@ -389,7 +389,7 @@ await caso('entrega em um passo: título + arquivo anexado → tarefa vai para a
   await g.locator('[name=titulo]').fill('Arquivo grande (fictício)'); await g.locator('[name=arquivos]').setInputFiles([{ name: 'enorme.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(21 * 1024 * 1024) }]); await enviarForm(pg);
   assert.match(await pg.locator('dialog[open] .f-erro').innerText(), /passa de 20 MB/); await fecharDialogos(pg);
   // quem aprova: uma decisão conclui a tarefa e aceita a evidência
-  await pg.setViewportSize({ width: 1280, height: 900 }); await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('select[data-ac="trocar-perfil"]'); await pg.selectOption('select[data-ac="trocar-perfil"]', 'dir_geral');
+  await pg.setViewportSize({ width: 1280, height: 900 }); await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('select[data-ac="trocar-perfil"]'); await pg.selectOption('select[data-ac="trocar-perfil"]', 'dir_acad');
   await pg.evaluate(() => globalThis.__app.abrirCartao('PLN-17')); await pg.waitForSelector('dialog[open] button[data-ak="mover"][data-d="concluido"]'); await pg.locator('dialog[open] button[data-ak="mover"][data-d="concluido"]').click();
   await pg.waitForSelector('dialog[open] [name=aceiteVerificado]'); assert.match(await pg.locator('dialog[open] .intro').last().innerText(), /evidências desta tarefa são aceitas junto/);
   await pg.locator('dialog[open] [name=aceiteVerificado]').check(); await enviarForm(pg);

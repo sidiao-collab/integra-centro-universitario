@@ -33,7 +33,7 @@ export const PERFIS = [
   P('infra', 'Infraestrutura e acessibilidade', 'executor'),
   P('comunicacao', 'Comunicação', 'executor'),
   P('ouvidoria', 'Ouvidoria', 'executor'),
-  P('ead', 'Equipe de educação digital', 'executor', ['grh', 'ia']),
+  P('ead', 'Equipe multidisciplinar', 'executor', ['grh', 'ia']),
   P('financeiro', 'Mantenedora / Financeiro', 'executor'),
   P('estagios', 'Coordenação de Estágios', 'executor', ['*']),
   ...CURSOS_BASE.map(([id, nome]) => P('coord_' + id, 'Coordenação de ' + nome, 'executor', [id])),
@@ -189,9 +189,10 @@ const dias = n => { const d = new Date(C + 'T12:00:00Z'); d.setUTCDate(d.getUTCD
 const PRAZO = { 1: dias(14), 2: dias(42), 3: dias(70), 4: '' }; // semanas 1–2, 3–6, 7–10, depois
 const ORIGEM = 'plano interno sugerido (ajustável)';
 // Executor e aprovador são pessoas (cargos) distintas; consultados e informados não repetem quem já tem papel no cartão.
-const distinto = (a, e) => (a === e ? (e === 'dir_geral' ? 'dir_acad' : 'dir_geral') : a);
 const semRepetir = (l, ...fora) => [...new Set(l)].filter(x => !fora.includes(x));
-const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: distinto(c.aprovador, c.executor), consultados: semRepetir(c.consultados, c.executor, distinto(c.aprovador, c.executor)), informados: semRepetir(c.informados, c.executor, distinto(c.aprovador, c.executor)) }))({
+// Toda aprovação é da Direção Acadêmica. Exceção: cartão executado por ela mesma (executor e aprovador não são a mesma pessoa).
+const aprovadorDe = executor => (executor === 'dir_acad' ? 'dir_op' : 'dir_acad');
+const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: aprovadorDe(c.executor), consultados: semRepetir(c.consultados, c.executor, aprovadorDe(c.executor)), informados: semRepetir(c.informados, c.executor, aprovadorDe(c.executor)) }))({
   id, titulo, fase: o.fase || 'planejar', arquivado: false, bloqueio: o.bloqueio || null,
   tipo: o.tipo || 'acao', frente: o.frente || '', requisitos: o.requisitos || [], indicadores: o.indicadores || [], cursos: o.cursos || [],
   ambiente: o.ambiente || '', risco: o.risco || 'medio', prioridade: o.prioridade || 'media', critico: !!o.critico,

@@ -1,7 +1,7 @@
 // Evidências: registro único com múltiplos vínculos (indicadores, requisitos, cursos, cartões).
 // Guarda-se a REFERÊNCIA a um repositório institucional privado; no modo de equipe é possível anexar
 // arquivo a um bucket privado, lido por URL assinada conferida no servidor a cada acesso.
-import { esc, chip, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat } from '../ui.js';
+import { esc, chip, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, AVISO_EMAIL } from '../ui.js';
 import { podeLerEvidencia, CLASSIFICACOES, ehGestor } from '../logic/fluxo.js';
 import { autoAposEvidencia } from '../logic/recomendacoes.js';
 import { agoraISO } from '../store.js';
@@ -101,7 +101,7 @@ export function abrirEvidencia(app, id) {
     <details open><summary>Histórico (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
   const dl = dialogo({ titulo: `${id} · ${e.titulo}`, corpo, largo: true });
   const reabrir = () => { dl.fechar(); abrirEvidencia(app, id); };
-  const parecer = (situacao, rot, exige) => dialogoForm({ titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true }], enviar: rot,
+  const parecer = (situacao, rot, exige) => dialogoForm({ titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: rot,
     async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]); reabrir(); } });
   dl.el.addEventListener('change', async ev => {
     if (ev.target.dataset.ae !== 'arquivo' || !ev.target.files.length) return;

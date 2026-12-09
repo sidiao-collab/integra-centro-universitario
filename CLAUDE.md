@@ -25,7 +25,7 @@ Rode as quatro suítes antes de publicar. Publicar = commit + push em `main` (o 
 - `data/seed.js` (base inicial: perfis/cargos, requisitos, cursos, tarefas), `data/iaie-2017.js` (50 indicadores)
 - `js/logic/` regras puras: `fluxo.js` (permissões e etapas), `recomendacoes.js` (tela Hoje e automações), `checklist.js`, `elegibilidade.js`, `simulacao.js`, `exemplos.js`
 - `js/views/` telas; `js/main.js` roteamento, login, cadastro; `js/backend-supabase.js` e `js/backend-local.js`
-- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário) · 0006 lembretes (`lembretes_pref`, `lembretes_log`) · 0007 avisos por movimentação (`avisos_fila`, gatilho em `registros`) · 0008 extingue o cargo coord_acad (dados) · 0009 cargo Direção de Operações (`dir_op`)
+- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário) · 0006 lembretes (`lembretes_pref`, `lembretes_log`) · 0007 avisos por movimentação (`avisos_fila`, gatilho em `registros`) · 0008 extingue o cargo coord_acad (dados) · 0009 cargo Direção de Operações (`dir_op`) · 0010 aprovação única na Direção Acadêmica (dados) · 0011 aprovador dos cartões executados pela Direção Acadêmica = dir_op · 0012 renomeia o cargo ead para "Equipe multidisciplinar"
 - `supabase/functions/assistente/` função Edge do assistente (publicar com `--no-verify-jwt`; a verificação é feita dentro, com `getUser`)
 - `manifest.webmanifest`, `sw.js`, `offline.html`: aplicativo instalável (PWA). O service worker só trata GET do próprio site, rede primeiro; Supabase e esm.sh nunca entram no cache. Mudou a lista `BASICO` ou o comportamento? Aumente `VERSAO` em `sw.js`.
 - `js/logic/identidade.js` (cores, fonte, textos do papel institucional), `js/logic/docx.js` (gera .docx sem dependências), `js/logic/modelos.js` (relatório de evidência, ata e parecer, todos com logotipo, cabeçalho, rodapé com código e página). Mudou a marca? Ajuste `css/marca.css` **e** `identidade.js`.
@@ -46,7 +46,7 @@ Rode as quatro suítes antes de publicar. Publicar = commit + push em `main` (o 
 ## Papéis
 
 admin (superadministrador: tudo, inclusive todas as evidências) · gestor (PI; **a Coordenação Acadêmica foi extinta em 09/12/2026, só existe a Direção Acadêmica**) · validador · executor · leitor.
-Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
+Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega; **desde 09/12/2026 toda aprovação é designada à Direção Acadêmica** (exceto os 13 cartões que ela mesma executa; ver `docs/RECOMENDACOES-ENTREGA-E-LGPD.md`).
 
 ## Estado em 09/12/2026
 

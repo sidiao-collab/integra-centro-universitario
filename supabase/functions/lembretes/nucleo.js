@@ -32,7 +32,7 @@ async function avisos(deps, simular) {
   for (const { d, itens } of porPessoa.values()) {
     if (saida.enviados >= LIMITE_POR_EXECUCAO) break;
     if (itens.length > AGRUPAR_ACIMA) { saida.agrupados++; await enviarA(d, montarAvisosAgrupados(itens, cargo), itens); continue; }
-    for (const it of itens) { if (saida.enviados >= LIMITE_POR_EXECUCAO) break; await enviarA(d, montarAviso(it.ev, it.papel, cargo), [it]); }
+    for (const it of itens) { if (saida.enviados >= LIMITE_POR_EXECUCAO) break; await enviarA(d, montarAviso(it.ev, it.papel, cargo, { semTexto: deps.semTexto === true }), [it]); }
   }
   for (const [id, s] of situacao) {
     if (!s.achou) { saida.sem_destinatario++; await deps.db.avisoConcluir(id, true, 'sem destinatário').catch(() => {}); }

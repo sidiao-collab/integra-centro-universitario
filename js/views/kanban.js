@@ -1,6 +1,6 @@
 // Kanban colaborativo: A planejar → A fazer → Em execução → Em validação → Concluído.
 // Movimentação por arrastar, por teclado (Shift+← / Shift+→) ou pelo menu "Mover" (celular).
-import { esc, chip, chipEv, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, $ } from '../ui.js';
+import { esc, chip, chipEv, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, $, AVISO_EMAIL } from '../ui.js';
 import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor, podeAprovar } from '../logic/fluxo.js';
 import { agoraISO } from '../store.js';
 import { novaEvidencia } from './evidencias.js';
@@ -132,12 +132,12 @@ export async function mover(app, id, destino, focar = false) {
     if (focar) setTimeout(() => document.querySelector(`.cartao[data-id="${CSS.escape(c.id)}"]`)?.focus(), 0);
   };
   if (previa.tipo === 'devolucao' || previa.tipo === 'reabertura') {
-    dialogoForm({ titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) });
+    dialogoForm({ titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) });
   } else if (previa.tipo === 'aprovacao') {
     const evs = c.evidencias.map(e => s.get('evidencias', e)).filter(Boolean);
     const listaEv = evs.length ? `<ul class="lista">${evs.map(e => `<li><button type="button" class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.titulo || e.id)}</button> ${chipEv(e.situacao)}</li>`).join('')}</ul>` : '<p><strong>⚠ Nenhuma evidência vinculada.</strong></p>';
     dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p><strong>Evidências (toque para abrir):</strong></p>${listaEv}<p>Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
-      campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area' }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) });
+      campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area', ajuda: AVISO_EMAIL }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) });
   } else { try { await efetivar(); } catch (e) { toast(e.conflito ? 'Outra pessoa moveu este cartão. Nada foi gravado.' : e.message, 'erro'); } }
 }
 
@@ -221,7 +221,7 @@ export function abrirCartao(app, id) {
     </dl>
     <h3>Decisões</h3><ul class="hist">${c.decisoes.map(d => `<li>${fmtQuando(d.quando)} · ${app.pessoa(d.quem)} · <strong>${esc(d.tipo)}</strong> — ${esc(d.texto)}</li>`).join('') || '<li class="mudo">Nenhuma.</li>'}</ul>
     <h3>Comentários</h3><ul class="hist">${c.comentarios.map(d => `<li>${fmtQuando(d.quando)} · ${app.pessoa(d.quem)} — ${esc(d.texto)}</li>`).join('') || '<li class="mudo">Nenhum.</li>'}</ul>
-    ${comenta ? '<form class="inline-form" data-ak="comentar"><input name="t" placeholder="Comentário" maxlength="1000" aria-label="Comentário" required><button class="btn mini">Comentar</button></form>' : ''}
+    ${comenta ? '<form class="inline-form" data-ak="comentar"><input name="t" placeholder="Comentário" maxlength="1000" aria-label="Comentário" required><button class="btn mini">Comentar</button></form><p class="nota">' + esc(AVISO_EMAIL) + '</p>' : ''}
     </details>
     <details><summary>Histórico de mudanças (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
   const dl = dialogo({ titulo: `${c.id} · ${c.titulo}`, corpo, largo: true });
@@ -257,8 +257,8 @@ export function abrirCartao(app, id) {
     if (a === 'arquivar') salvar({ ...c, arquivado: !c.arquivado }, c.arquivado ? 'desarquivamento' : 'arquivamento', '');
     if (a === 'nova-ev') { dl.fechar(); novaEvidencia(app, { cartao: id, indicadores: c.indicadores, requisitos: c.requisitos, cursos: c.cursos }); }
     if (a === 'bloqueio') {
-      if (c.bloqueio) dialogoForm({ titulo: `${c.id} · registrar desbloqueio`, campos: [{ n: 'texto', r: 'Como a dependência foi resolvida', t: 'area', req: true }], enviar: 'Desbloquear', async aoEnviar(v) { await s.gravar([{ col: 'cartoes', rec: { ...c, bloqueio: null, decisoes: [...c.decisoes, { quando: agoraISO(), quem: p.id, tipo: 'desbloqueio', texto: v.texto }] }, acao: 'desbloqueio', detalhe: v.texto }]); reabrir(); } });
-      else dialogoForm({ titulo: `${c.id} · bloquear`, campos: [{ n: 'motivo', r: 'Motivo', t: 'area', req: true }, { n: 'dependencia', r: 'Dependência (documento, decisão, cartão)', t: 'text', req: true }, { n: 'responsavel', r: 'Responsável pelo desbloqueio', t: 'select', o: app.opcoesPerfis() }, { n: 'revisao', r: 'Data de revisão', t: 'date', req: true }], valores: { responsavel: c.aprovador }, enviar: 'Bloquear', async aoEnviar(v) { await s.gravar([{ col: 'cartoes', rec: { ...c, bloqueio: v }, acao: 'bloqueio', detalhe: `${v.motivo} (depende de: ${v.dependencia})` }]); reabrir(); } });
+      if (c.bloqueio) dialogoForm({ titulo: `${c.id} · registrar desbloqueio`, campos: [{ n: 'texto', r: 'Como a dependência foi resolvida', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: 'Desbloquear', async aoEnviar(v) { await s.gravar([{ col: 'cartoes', rec: { ...c, bloqueio: null, decisoes: [...c.decisoes, { quando: agoraISO(), quem: p.id, tipo: 'desbloqueio', texto: v.texto }] }, acao: 'desbloqueio', detalhe: v.texto }]); reabrir(); } });
+      else dialogoForm({ titulo: `${c.id} · bloquear`, campos: [{ n: 'motivo', r: 'Motivo', t: 'area', req: true, ajuda: AVISO_EMAIL }, { n: 'dependencia', r: 'Dependência (documento, decisão, cartão)', t: 'text', req: true }, { n: 'responsavel', r: 'Responsável pelo desbloqueio', t: 'select', o: app.opcoesPerfis() }, { n: 'revisao', r: 'Data de revisão', t: 'date', req: true }], valores: { responsavel: c.aprovador }, enviar: 'Bloquear', async aoEnviar(v) { await s.gravar([{ col: 'cartoes', rec: { ...c, bloqueio: v }, acao: 'bloqueio', detalhe: `${v.motivo} (depende de: ${v.dependencia})` }]); reabrir(); } });
     }
   });
 }

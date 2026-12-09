@@ -171,3 +171,11 @@ test('trava de liberação: sem LEMBRETES_ATIVOS nada vai à equipe (dia, semana
   const t = montar({ ativo: false }); assert.equal((await chamar(t.deps, { teste_para: 'a@exemplo.invalid' })).status, 200); assert.equal(t.chamadas.enviados.length, 1);
   assert.equal((await chamar(montar({ ativo: false, destinatarios: DEST_AV, eventos }).deps, { tipo: 'avisos', simular: true })).status, 200);
 });
+
+test('texto digitado: vai no e-mail; evidência restrita e a chave de emergência trocam o texto por "está no sistema"', () => {
+  const com = montarAviso(ev(50, 'devolucao', [], { texto: 'Falta o anexo' }, 'dir_acad'), 'executor', cargo); assert.match(com.texto, /Falta o anexo/);
+  const restrita = montarAviso({ ...ev(51, 'evidencia_devolvida', [], { sem_texto: true }, 'dir_acad'), col: 'evidencias', alvo: 'EV-5' }, 'responsavel', cargo);
+  assert.match(restrita.texto, /O texto está no sistema/); assert.ok(!restrita.texto.includes('Falta'));
+  const emergencia = montarAviso(ev(52, 'comentario', [], { texto: 'SEGREDO-DE-EMERGENCIA' }), 'aprovador', cargo, { semTexto: true });
+  assert.match(emergencia.texto, /O texto está no sistema/); assert.ok(!emergencia.texto.includes('SEGREDO-DE-EMERGENCIA') && !emergencia.html.includes('SEGREDO-DE-EMERGENCIA'));
+});

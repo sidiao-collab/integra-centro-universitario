@@ -45,7 +45,7 @@ create or replace function app.avisar_movimento() returns trigger
 language plpgsql security definer set search_path = public, app as $$
 declare
   o jsonb := case when tg_op = 'UPDATE' then old.dados end; n jsonb := new.dados;
-  ator text; d jsonb; x text; ult jsonb; texto text; titulo text;
+  ator text; d jsonb; x text; ult jsonb; texto text; titulo text; dt jsonb;
 begin
   begin
     ator := (app.eu(new.projeto)).perfil_id;
@@ -102,17 +102,19 @@ begin
         end if;
       elsif o->>'situacao' is distinct from n->>'situacao' then
         texto := coalesce(n->'parecer'->>'texto', '');
+        -- evidência restrita ou sigilosa: o parecer NÃO vai no e-mail (só no sistema)
+        dt := case when coalesce(n->>'classificacao', 'restrito') = 'interno' then jsonb_build_object('texto', left(texto, 600)) else '{"sem_texto": true}'::jsonb end;
         if n->>'situacao' in ('aceita', 'devolvida') then
           if not (n->>'situacao' = 'aceita' and texto like 'Aceita na aprovação%') then
             d := app.add_dest('[]', n->>'responsavel', 'responsavel', ator);
-            insert into public.avisos_fila (projeto, tipo, col, alvo, ator, destinos, dados) select new.projeto, 'evidencia_' || (n->>'situacao'), 'evidencias', new.id, ator, d, jsonb_build_object('texto', left(texto, 600)) where d <> '[]';
+            insert into public.avisos_fila (projeto, tipo, col, alvo, ator, destinos, dados) select new.projeto, 'evidencia_' || (n->>'situacao'), 'evidencias', new.id, ator, d, dt where d <> '[]';
           end if;
         elsif n->>'situacao' = 'enviada' then
           if ator is not distinct from n->>'responsavel' then
             insert into public.avisos_fila (projeto, tipo, col, alvo, ator, destinos, dados) values (new.projeto, 'evidencia_enviada', 'evidencias', new.id, ator, '[]', '{}');
           else
             d := app.add_dest('[]', n->>'responsavel', 'responsavel', ator);
-            insert into public.avisos_fila (projeto, tipo, col, alvo, ator, destinos, dados) select new.projeto, 'evidencia_reaberta', 'evidencias', new.id, ator, d, jsonb_build_object('texto', left(texto, 600)) where d <> '[]';
+            insert into public.avisos_fila (projeto, tipo, col, alvo, ator, destinos, dados) select new.projeto, 'evidencia_reaberta', 'evidencias', new.id, ator, d, dt where d <> '[]';
           end if;
         end if;
       end if;

@@ -162,6 +162,10 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 
 **Extinção da Coordenação Acadêmica (0008) e cargo Direção de Operações (0009), 09/12/2026:** SQL 14 e 15 (cartões antigos migrados sem avisos, executor e aprovador distintos, texto antigo preservado, idempotente), semente sem `coord_acad` (136 cartões, nenhum com executor igual ao aprovador), interface 27/27. No banco real: 62 cartões ajustados (35 aprovadores, 10 executores, 8 consultados, 11 informados), nenhum com executor igual ao aprovador, perfil removido, `dir_op` criado, nenhum aviso gerado. Mudança de modelo: o demonstrativo local passa a abrir como PI (gestor), pois a Direção Acadêmica é validadora.
 
+**Aprovação única (0010):** SQL 16 (aprovador vira dir_acad, exceto onde ela é executora; sem avisos; idempotente). No real: 123 cartões com aprovador dir_acad, 12 com dir_geral e 1 com pi (executados pela Direção Acadêmica), 83 entradas de histórico, nenhum aviso gerado.
+
+**Recomendações implantadas (09/12/2026):** avisos de privacidade nos campos de texto livre (comentário, justificativa, parecer, bloqueio, desbloqueio); parecer de evidência restrita ou sigilosa fora do e-mail; chave `AVISOS_SEM_TEXTO`; 0011 (SQL 17, lógica 51, interface 27/27). No real: 13 cartões com aprovador dir_op, convite da Direção de Operações criado.
+
 **Não exercitado:** o envio real pelo Brevo à equipe (só o teste de exemplo foi aceito, 09/12/2026), a entrega na caixa de entrada (SPF, DKIM, DMARC, spam), a aparência do e-mail nos clientes de e-mail e o disparo automático das 8h (agendado; o primeiro disparo só valerá depois de a chave existir). O lembrete do PI listaria 28 itens: vale conferir se o volume é útil antes de ligar.
 
 ## Não executados

@@ -26,4 +26,4 @@ async function enviar({ para, assunto, html, texto, tag }: { para: string; assun
   if (!r.ok) { const e = new Error('Brevo recusou o envio'); e.name = 'ErroBrevo'; const x = e as Error & { status?: number; detalhe?: string }; x.status = r.status; x.detalhe = String((await r.json().catch(() => ({}))).message || ''); throw e; }
 }
 
-Deno.serve((req: Request) => executar(req, { projeto: PROJETO, segredo: Deno.env.get('CRON_SEGREDO') || '', provedor: !!(chave && remetente), ativo: Deno.env.get('LEMBRETES_ATIVOS') === 'sim', hoje: hojeBrasilia(), db, enviar, pausa: (ms: number) => new Promise(r => setTimeout(r, ms)) }));
+Deno.serve((req: Request) => executar(req, { projeto: PROJETO, segredo: Deno.env.get('CRON_SEGREDO') || '', provedor: !!(chave && remetente), ativo: Deno.env.get('LEMBRETES_ATIVOS') === 'sim', semTexto: Deno.env.get('AVISOS_SEM_TEXTO') === 'sim', hoje: hojeBrasilia(), db, enviar, pausa: (ms: number) => new Promise(r => setTimeout(r, ms)) }));

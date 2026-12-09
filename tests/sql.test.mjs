@@ -194,6 +194,7 @@ test('SQL 8. cadastro por convite ou por aprovação: sem um dos dois, a conta n
 test('SQL 9. Direção Acadêmica e administrador concluem entrega de outro aprovador; os demais não', async () => {
   const DA = '00000000-0000-4000-8000-0000000000d1'; await db.exec(`insert into auth.users (id, email) values ('${DA}','diracad@teste.invalid'); insert into public.membros (projeto, user_id, perfil_id, papel, cursos) values ('${P}','${DA}','dir_acad','validador','{*}')`);
   for (const [id, quem] of [['PLN-17', DA], ['PLN-16', U.admin]]) {
+    const r0 = await ler(U.acad, 'cartoes', id); await lote(U.acad, [op('cartoes', { ...r0.dados, aprovador: id === 'PLN-17' ? 'dir_geral' : 'dir_adm' }, r0.versao, 'aprovador')]); // a semente designa a Direção Acadêmica
     let c = await ler(U.acad, 'cartoes', id); assert.notEqual(c.dados.aprovador, 'dir_acad');
     await lote(U.acad, [op('cartoes', { ...c.dados, fase: 'validacao' }, c.versao, 'envio à validação')]); c = await ler(U.acad, 'cartoes', id);
     await assert.rejects(lote(U.aux, [op('cartoes', { ...c.dados, fase: 'concluido' }, c.versao, 'aprovação')]), /aprovador designado ou a Direção Acadêmica/);
@@ -287,7 +288,7 @@ test('SQL 13. avisos por movimentação: cada ato enfileira para as pessoas cert
   const env = pend.find(e => e.tipo === 'evidencia_enviada'); assert.deepEqual(env.destinos.map(d => d.perfil), ['dir_acad']); assert.ok(!JSON.stringify(env).includes('Segredo do título'), 'o título da evidência não vai para a fila');
   const ev = await ler(U.acad, 'evidencias', 'EV-AV1');
   await lote(U.acad, [op('evidencias', { ...ev.dados, situacao: 'devolvida', parecer: { texto: 'Faltou a assinatura', por: 'dir_acad', em: '2026-12-09' } }, ev.versao, 'devolver')]);
-  f = await fila(); assert.equal(f.at(-1).tipo, 'evidencia_devolvida'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:responsavel']); assert.equal(f.at(-1).dados.texto, 'Faltou a assinatura');
+  f = await fila(); assert.equal(f.at(-1).tipo, 'evidencia_devolvida'); assert.deepEqual(dest(f.at(-1)), ['coord_odo:responsavel']); assert.equal(f.at(-1).dados.texto, undefined, 'evidência restrita: parecer fora do e-mail'); assert.equal(f.at(-1).dados.sem_texto, true);
 
   // envio: o texto digitado é apagado; falha repetida desiste na terceira tentativa
   const id = pend.find(e => e.tipo === 'comentario').id;
@@ -326,4 +327,36 @@ test('SQL 15. 0009: o cargo Direção de Operações nasce como validador de esc
   await db.exec(sql('0009_dir_operacoes.sql')); await db.exec(sql('0009_dir_operacoes.sql'));
   const r = (await db.query(`select dados, versao from public.registros where col='perfis' and id='dir_op'`)).rows;
   assert.equal(r.length, 1); assert.deepEqual([r[0].dados.papel, r[0].dados.cursos, r[0].dados.cargo, r[0].versao], ['validador', ['*'], 'Direção de Operações', 1]);
+});
+
+test('SQL 16. 0010: todo aprovador passa a ser a Direção Acadêmica, menos nos cartões que ela mesma executa; idempotente; sem avisos', async () => {
+  const mk = (id, o) => ({ id, titulo: id, fase: 'planejar', executor: 'cpa', aprovador: 'pi', consultados: ['dir_acad', 'juridico'], informados: ['dir_acad'], comentarios: [], decisoes: [], evidencias: [], bloqueio: null, ...o });
+  await db.exec('delete from public.avisos_fila');
+  for (const o of [mk('AP-1', {}), mk('AP-2', { executor: 'dir_acad', aprovador: 'dir_geral' }), mk('AP-3', { aprovador: 'dir_acad' })]) await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'cartoes', $2, $3::jsonb)`, [P, o.id, JSON.stringify(o)]);
+  await db.exec(sql('0010_aprovacao_na_dir_acad.sql'));
+  const g = async id => (await db.query(`select dados, versao from public.registros where col='cartoes' and id=$1`, [id])).rows[0];
+  const a = await g('AP-1'); assert.deepEqual([a.dados.aprovador, a.dados.consultados, a.dados.informados, a.versao], ['dir_acad', ['juridico'], [], 2]);
+  assert.equal((await g('AP-2')).dados.aprovador, 'dir_geral', 'executada pela Direção Acadêmica: segue com outro aprovador'); assert.equal((await g('AP-3')).versao, 1);
+  assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0); assert.equal((await db.query(`select count(*)::int n from public.historico where acao = 'aprovador único' and alvo like 'AP-%'`)).rows[0].n, 1);
+  const v = (await g('AP-1')).versao; await db.exec(sql('0010_aprovacao_na_dir_acad.sql')); assert.equal((await g('AP-1')).versao, v);
+});
+
+test('SQL 17. avisos de evidência: interna leva o parecer; 0011 passa a aprovação dos cartões da Direção Acadêmica à Direção de Operações', async () => {
+  await db.exec('delete from public.avisos_fila');
+  await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'evidencias', 'EV-INT', $2::jsonb)`, [P, JSON.stringify({ id: 'EV-INT', classificacao: 'interno', responsavel: 'coord_odo', situacao: 'enviada' })]);
+  await db.exec('delete from public.avisos_fila');
+  await db.query(`update public.registros set dados = dados || '{"situacao":"devolvida","parecer":{"texto":"Ajustar a data"}}'::jsonb, versao = versao + 1 where col='evidencias' and id='EV-INT'`);
+  const f = (await db.query('select tipo, dados from public.avisos_fila')).rows; assert.equal(f.length, 1); assert.equal(f[0].dados.texto, 'Ajustar a data'); assert.equal(f[0].dados.sem_texto, undefined);
+  await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'cartoes', 'OP-1', $2::jsonb), ($1, 'cartoes', 'OP-2', $3::jsonb)`, [P, JSON.stringify({ id: 'OP-1', executor: 'dir_acad', aprovador: 'dir_geral' }), JSON.stringify({ id: 'OP-2', executor: 'cpa', aprovador: 'dir_acad' })]);
+  await db.exec('delete from public.avisos_fila'); await db.exec(sql('0011_aprovador_operacoes.sql')); await db.exec(sql('0011_aprovador_operacoes.sql'));
+  const g = async id => (await db.query(`select dados->>'aprovador' a, versao from public.registros where col='cartoes' and id=$1`, [id])).rows[0];
+  assert.deepEqual(await g('OP-1'), { a: 'dir_op', versao: 2 }); assert.deepEqual(await g('OP-2'), { a: 'dir_acad', versao: 1 }); assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0);
+});
+
+test('SQL 18. 0012: a Equipe de educação digital passa a Equipe multidisciplinar, só no nome, e a migração é idempotente', async () => {
+  await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'perfis', 'ead-velho', '{"id":"ead","cargo":"Equipe de educação digital"}'::jsonb) on conflict do nothing`, [P]);
+  await db.query(`delete from public.registros where col='perfis' and id='ead-velho'`); await db.query(`update public.registros set dados = dados || '{"cargo":"Equipe de educação digital"}'::jsonb where col='perfis' and id='ead'`);
+  await db.exec(sql('0012_equipe_multidisciplinar.sql')); await db.exec(sql('0012_equipe_multidisciplinar.sql'));
+  const r = (await db.query(`select dados, versao from public.registros where col='perfis' and id='ead'`)).rows[0];
+  assert.deepEqual([r.dados.cargo, r.dados.papel], ['Equipe multidisciplinar', 'executor']);
 });
