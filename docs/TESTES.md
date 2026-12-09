@@ -166,6 +166,8 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 
 **Recomendações implantadas (09/12/2026):** avisos de privacidade nos campos de texto livre (comentário, justificativa, parecer, bloqueio, desbloqueio); parecer de evidência restrita ou sigilosa fora do e-mail; chave `AVISOS_SEM_TEXTO`; 0011 (SQL 17, lógica 51, interface 27/27). No real: 13 cartões com aprovador dir_op, convite da Direção de Operações criado.
 
+**Teste real de ponta a ponta (09/12/2026):** cartão de teste movido para validação e comentado no banco real; o gatilho enfileirou 2 avisos, o agendador (a cada 5 min) os enviou sozinho, o Brevo aceitou na 1ª tentativa, o texto saiu da fila, e os 2 e-mails **chegaram na caixa de entrada** da Direção Acadêmica **com o logotipo** (confirmado pelo responsável). Cartão e fila de teste apagados.
+
 **Não exercitado:** o envio real pelo Brevo à equipe (só o teste de exemplo foi aceito, 09/12/2026), a entrega na caixa de entrada (SPF, DKIM, DMARC, spam), a aparência do e-mail nos clientes de e-mail e o disparo automático das 8h (agendado; o primeiro disparo só valerá depois de a chave existir). O lembrete do PI listaria 28 itens: vale conferir se o volume é útil antes de ligar.
 
 ## Não executados
