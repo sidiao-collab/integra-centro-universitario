@@ -548,6 +548,16 @@ await caso('aplicativo instalável (PWA): manifesto e ícones válidos; service 
   await cx.close();
 });
 
+await caso('modelos de documento: o botão baixa .docx de verdade (relatório, ata e parecer) com o código da tarefa', async () => {
+  const cx = await nav.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await pg.evaluate(() => globalThis.__app.abrirCartao('PLN-05')); await pg.waitForSelector('dialog[open] .exemplos');
+  const baixa = async seletor => { const [d] = await Promise.all([pg.waitForEvent('download'), pg.locator(seletor).click()]); const bytes = await readFile(await d.path()); return { nome: d.suggestedFilename(), magia: bytes.subarray(0, 2).toString('latin1') }; };
+  assert.deepEqual(await baixa('dialog[open] [data-a="modelo-doc"][data-tipo="relatorio"]'), { nome: 'Relatorio-de-evidencia-PLN-05.docx', magia: 'PK' });
+  assert.equal((await baixa('dialog[open] [data-a="modelo-doc"][data-tipo="ata"]')).nome, 'Ata-de-reuniao-PLN-05.docx');
+  assert.equal((await baixa('dialog[open] [data-a="modelo-doc"][data-tipo="parecer"]')).nome, 'Parecer-do-setor-PLN-05.docx');
+  await cx.close();
+});
+
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');

@@ -140,7 +140,7 @@ const GLOBAIS = {
   cartao: (app, el) => app.abrirCartao(el.dataset.id),
   evidencia: (app, el) => app.abrirEvidencia(el.dataset.id),
   indicador: (app, el) => app.abrirIndicador(el.dataset.id),
-  'modelo-doc': (app, el) => baixarModelo(app, el.dataset.id),
+  'modelo-doc': (app, el) => baixarModelo(app, el.dataset.id, el.dataset.tipo),
   'nova-ev-cartao': (app, el) => { const c = app.store.get('cartoes', el.dataset.id); evidencias.novaEvidencia(app, { cartao: c.id, indicadores: c.indicadores, requisitos: c.requisitos, cursos: c.cursos }); },
   'mover-para': (app, el) => kanban.mover(app, el.dataset.id, el.dataset.d),
   glossario: (app, el) => abrirGlossario(el.dataset.id),

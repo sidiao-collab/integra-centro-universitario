@@ -21,21 +21,3 @@ export function exemplosDe(cartao, catalogo = []) {
   return { itens, doCatalogo: doCat.length > 0 };
 }
 export const NAO_SERVE = 'Não envie listas com nome e CPF, prontuários, processos do NPJ, dados individuais de estudantes ou folha de pagamento: informe só o local onde estão e os totais.';
-
-const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-/** Modelo de documento (abre no Word, no Google Docs e no LibreOffice) já com os dados da tarefa. */
-export function modeloDocumento(cartao, { cargoExecutor = '', cargoAprovador = '', catalogo = [] } = {}) {
-  const ex = exemplosDe(cartao, catalogo), linha = (r, v = '') => `<tr><th style="text-align:left;width:32%;background:#e9edf7;padding:6px;border:1px solid #b9c3df">${e(r)}</th><td style="padding:6px;border:1px solid #b9c3df">${e(v) || '&nbsp;'}</td></tr>`;
-  const sec = (t, dica) => `<h2 style="color:#011753;font-size:13pt;margin:16pt 0 4pt">${e(t)}</h2><p style="color:#5a6478;font-size:9pt;margin:0 0 6pt">${e(dica)}</p><p>&nbsp;</p><p>&nbsp;</p>`;
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de evidência ${e(cartao.id)}</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1b2233">
-<p style="color:#011753;font-size:9pt;letter-spacing:1px;margin:0">FACULDADE INTEGRA · PREPARAÇÃO PARA CENTRO UNIVERSITÁRIO</p>
-<h1 style="color:#011753;font-size:18pt;margin:4pt 0 10pt">Relatório de evidência</h1>
-<table style="border-collapse:collapse;width:100%">${linha('Tarefa', `${cartao.id} · ${cartao.titulo}`)}${linha('Entrega pedida', cartao.produto)}${linha('Critério de aceite', cartao.aceite)}${linha('Indicadores / requisitos', [...(cartao.indicadores || []), ...(cartao.requisitos || [])].join(', '))}${linha('Setor responsável (cargo)', cargoExecutor)}${linha('Quem aprova (cargo)', cargoAprovador)}${linha('Período a que se refere')}${linha('Data de elaboração')}</table>
-${sec('1. O que este documento comprova', 'Em duas ou três frases: qual prática, política ou resultado fica demonstrado.')}
-${sec('2. Como funciona na prática', 'Descreva o processo: quem faz, com que frequência, com base em qual norma interna.')}
-${sec('3. Dados e resultados', 'Use totais, percentuais e séries por semestre. Não inclua nomes, CPF nem dados individuais.')}
-${sec('4. Documentos de apoio', 'Liste os documentos anexados ou onde estão guardados (pasta ou link).')}
-${sec('5. Melhorias realizadas ou previstas', 'O que mudou a partir da avaliação ou do acompanhamento; próximos passos, com responsável e prazo.')}
-<h2 style="color:#011753;font-size:13pt;margin:16pt 0 4pt">Exemplos do que pode acompanhar este relatório</h2><ul>${ex.itens.map(x => `<li>${e(x)}</li>`).join('')}</ul>
-<p style="color:#7a4f00;font-size:9pt">${e(NAO_SERVE)}</p></body></html>`;
-}

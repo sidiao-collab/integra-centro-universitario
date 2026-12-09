@@ -456,11 +456,9 @@ test('12. Direção Acadêmica e administrador aprovam qualquer entrega; os dema
 });
 
 // ============================================================ 13. Exemplos de evidência e modelo de documento
-test('13. toda tarefa tem exemplos do que serve como evidência e um modelo de documento com os dados dela', async () => {
+test('13. toda tarefa tem exemplos do que serve como evidência (o modelo de documento é testado em modelos.test.mjs)', async () => {
   const X = await import('../js/logic/exemplos.js'); const b = baseInicial();
   for (const c of b.cartoes) { const ex = X.exemplosDe(c, INDICADORES_2017); assert.ok(ex.itens.length >= 3 && ex.itens.length <= 8, c.id); assert.ok(ex.itens.every(x => x && x[0] === x[0].toUpperCase() && !x.endsWith('.')), c.id); assert.equal(new Set(ex.itens).size, ex.itens.length, c.id); }
   const ind = b.cartoes.find(c => c.id === 'IND-3.5'), ex = X.exemplosDe(ind, INDICADORES_2017); assert.equal(ex.doCatalogo, true); assert.equal(ex.itens[0], 'Regulamento da extensão');
   assert.equal(X.exemplosDe(b.cartoes.find(c => c.id === 'PLN-10'), INDICADORES_2017).itens.some(x => /planilha geral/.test(x)), true);
-  const doc = X.modeloDocumento({ ...ind, titulo: 'Teste <b>&' }, { cargoExecutor: 'NUPEEX', cargoAprovador: 'Coordenação Acadêmica', catalogo: INDICADORES_2017 });
-  assert.match(doc, /Relatório de evidência[\s\S]*IND-3\.5 · Teste &lt;b&gt;&amp;[\s\S]*Critério de aceite[\s\S]*NUPEEX[\s\S]*1\. O que este documento comprova[\s\S]*5\. Melhorias[\s\S]*Regulamento da extensão[\s\S]*Não envie listas com nome e CPF/);
 });

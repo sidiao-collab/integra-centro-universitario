@@ -123,6 +123,19 @@ Interface 23/23 (nos testes o service worker fica bloqueado, exceto neste caso).
 
 **Não exercitado:** instalação de fato no Android (Chrome) e no iPhone (Safari), o ícone na tela inicial e o aviso de instalação; no modo de equipe, sem rede o sistema abre mas não mostra nem grava dados (de propósito). O emblema só existe em 96 px, então os ícones de 192/512 saem ampliados: peça o vetor ao setor de Comunicação.
 
+## Modelos de documento no padrão institucional (09/12/2026)
+
+Lógica e modelos 33/33 (`tests/modelos.test.mjs`), interface 24/24.
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| O .docx é um ZIP íntegro (CRC de cada parte), com cabeçalho, rodapé, estilos e o logotipo original sem alteração | modelos | aprovado |
+| Cores e fonte vêm de `identidade.js`; A4; texto da tarefa escapado; dados da tarefa preenchidos; os três modelos têm código próprio (REL, ATA, PAR) e a mesma moldura; as 136 tarefas geram o relatório | modelos | aprovado |
+| O botão baixa `.docx` de verdade (relatório, ata e parecer) | interface | aprovado |
+| XML de cada parte bem-formado e relações coerentes, nos três modelos de amostra | validação em Python | conferido |
+
+**Não exercitado:** abrir os arquivos no Word, no Google Docs e no LibreOffice (não há Word nem LibreOffice nesta máquina). Abra as três amostras de `docs/previa-modelos/` antes de aprovar.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |

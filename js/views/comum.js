@@ -1,7 +1,9 @@
 // Peças comuns às telas: faixa de recomendação, botão de ação recomendada e glossário.
-import { esc, hojeISO, dialogo } from '../ui.js';
+import { esc, hojeISO, dialogo, fmtData, toast } from '../ui.js';
 import { recomendacaoDaTela, estadoDe } from '../logic/recomendacoes.js';
-import { exemplosDe, modeloDocumento, NAO_SERVE } from '../logic/exemplos.js';
+import { exemplosDe, NAO_SERVE } from '../logic/exemplos.js';
+import { MODELOS, documentoDe } from '../logic/modelos.js';
+import { montarDocx } from '../logic/docx.js';
 import { baixar } from '../ui.js';
 
 /** Troca {id_do_cargo} pelo nome do cargo. */
@@ -34,11 +36,16 @@ export function blocoExemplos(app, c, { aberto = true } = {}) {
   return `<details class="exemplos"${aberto ? ' open' : ''}><summary>O que serve como evidência</summary>
     <ul>${ex.itens.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <p class="nota">Exemplos de apoio${ex.doCatalogo ? ', a partir do que o indicador pede' : ''}. Um ou dois documentos bem escolhidos bastam; vale o critério de aceite. ${esc(NAO_SERVE)}</p>
-    <p><button type="button" class="btn mini" data-a="modelo-doc" data-id="${esc(c.id)}">⬇ Baixar modelo de documento</button> <small>Abre no Word ou no Google Docs, já com os dados da tarefa.</small></p></details>`;
+    <p><button type="button" class="btn mini" data-a="modelo-doc" data-id="${esc(c.id)}" data-tipo="relatorio">⬇ Baixar modelo de documento</button> <small>Word, com o padrão e o logotipo da Faculdade, já com os dados da tarefa.</small></p>
+    <p class="nota">Outros modelos: ${['ata', 'parecer'].map(t => `<button type="button" class="link" data-a="modelo-doc" data-id="${esc(c.id)}" data-tipo="${t}">${esc(MODELOS[t].rotulo)}</button>`).join(' · ')}</p></details>`;
 }
-export function baixarModelo(app, id) {
-  const c = app.store.get('cartoes', id); if (!c) return;
-  baixar(`Relatorio-de-evidencia-${c.id}.doc`, modeloDocumento(c, { cargoExecutor: app.cargo(c.executor), cargoAprovador: app.cargo(c.aprovador), catalogo: app.cat }), 'application/msword');
+export async function baixarModelo(app, id, tipo = 'relatorio') {
+  const c = app.store.get('cartoes', id); if (!c || !MODELOS[tipo]) return;
+  try {
+    const logo = new Uint8Array(await (await fetch('assets/logo-integra.png')).arrayBuffer());
+    const doc = documentoDe(tipo, c, { cargoExecutor: app.cargo(c.executor), cargoAprovador: app.cargo(c.aprovador), catalogo: app.cat, emitido: fmtData(hojeISO()) });
+    baixar(`${MODELOS[tipo].arquivo}-${c.id}.docx`, montarDocx(doc, logo), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  } catch { toast('Não foi possível gerar o modelo. Verifique a conexão e tente de novo.', 'erro'); }
 }
 
 export const GLOSSARIO = {

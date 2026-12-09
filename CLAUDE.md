@@ -10,7 +10,7 @@ Público: Coordenação Acadêmica, Direção, PI, coordenações de curso e set
 
 ```bash
 npm install                    # pglite, playwright, esbuild (só para testes e arquivo único)
-npm run teste                  # lógica (node --test)
+npm run teste                  # lógica e modelos de documento (node --test)
 npm run teste:sql              # regras do banco em PGlite (auth e pgcrypto são dublês)
 npm run teste:assistente       # núcleo da função do assistente de IA, com cliente e modelo falsos
 npm run teste:interface        # Playwright + Chrome; roda sempre no modo local (config.example.js)
@@ -28,6 +28,7 @@ Rode as quatro suítes antes de publicar. Publicar = commit + push em `main` (o 
 - `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário)
 - `supabase/functions/assistente/` função Edge do assistente (publicar com `--no-verify-jwt`; a verificação é feita dentro, com `getUser`)
 - `manifest.webmanifest`, `sw.js`, `offline.html`: aplicativo instalável (PWA). O service worker só trata GET do próprio site, rede primeiro; Supabase e esm.sh nunca entram no cache. Mudou a lista `BASICO` ou o comportamento? Aumente `VERSAO` em `sw.js`.
+- `js/logic/identidade.js` (cores, fonte, textos do papel institucional), `js/logic/docx.js` (gera .docx sem dependências), `js/logic/modelos.js` (relatório de evidência, ata e parecer, todos com logotipo, cabeçalho, rodapé com código e página). Mudou a marca? Ajuste `css/marca.css` **e** `identidade.js`.
 - `tests/`, `docs/TESTES.md` (o que foi e o que NÃO foi exercitado), `docs/PENDENCIAS.md`, `docs/Manual-do-Usuario.pdf`
 
 ## Regras que não podem ser quebradas
