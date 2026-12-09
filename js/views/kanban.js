@@ -5,7 +5,7 @@ import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCart
 import { agoraISO } from '../store.js';
 import { novaEvidencia } from './evidencias.js';
 import { autoAposSubtarefas, faltaParaValidacao, acaoDoExecutor } from '../logic/recomendacoes.js';
-import { botaoAcao, termo, blocoExemplos } from './comum.js';
+import { botaoAcao, termo, blocoExemplos, dialogoFormIA } from './comum.js';
 
 const RISCO = { alto: '▲ risco alto', medio: '■ risco médio', baixo: '▼ risco baixo' };
 const LIMITE_COLUNA = 12; // as mais prioritárias primeiro; o restante sob demanda
@@ -132,12 +132,12 @@ export async function mover(app, id, destino, focar = false) {
     if (focar) setTimeout(() => document.querySelector(`.cartao[data-id="${CSS.escape(c.id)}"]`)?.focus(), 0);
   };
   if (previa.tipo === 'devolucao' || previa.tipo === 'reabertura') {
-    dialogoForm({ titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) });
+    dialogoFormIA(app, { titulo: `${c.id} · ${previa.tipo === 'devolucao' ? 'devolver ao executor' : 'reabrir'}`, campos: [{ n: 'justificativa', r: 'Justificativa (o que falta ou o que mudou)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: previa.tipo === 'devolucao' ? 'Devolver' : 'Reabrir', aoEnviar: v => efetivar({ justificativa: v.justificativa }) }, { acao: 'parecer_ajustes', alvo: c.id, campo: 'justificativa', ativo: previa.tipo === 'devolucao' });
   } else if (previa.tipo === 'aprovacao') {
     const evs = c.evidencias.map(e => s.get('evidencias', e)).filter(Boolean);
     const listaEv = evs.length ? `<ul class="lista">${evs.map(e => `<li><button type="button" class="link" data-a="evidencia" data-id="${esc(e.id)}">${esc(e.titulo || e.id)}</button> ${chipEv(e.situacao)}</li>`).join('')}</ul>` : '<p><strong>⚠ Nenhuma evidência vinculada.</strong></p>';
-    dialogoForm({ titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p><strong>Evidências (toque para abrir):</strong></p>${listaEv}<p>Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
-      campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area', ajuda: AVISO_EMAIL }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) });
+    dialogoFormIA(app, { titulo: `${c.id} · validar e concluir`, intro: `<p><strong>Critério de aceite:</strong> ${esc(c.aceite || 'não definido')}</p><p><strong>Produto:</strong> ${esc(c.produto || '—')}</p><p><strong>Evidências (toque para abrir):</strong></p>${listaEv}<p>Ao aprovar, as evidências desta tarefa são aceitas junto. Concluir não atribui nota a indicador algum.</p>`,
+      campos: [{ n: 'aceiteVerificado', r: 'Verifiquei o critério de aceite e as evidências', t: 'check' }, { n: 'justificativa', r: 'Registro da decisão', t: 'area', ajuda: AVISO_EMAIL }], enviar: 'Aprovar e concluir', aoEnviar: v => efetivar(v) }, { acao: 'parecer_aprovar', alvo: c.id, campo: 'justificativa' });
   } else { try { await efetivar(); } catch (e) { toast(e.conflito ? 'Outra pessoa moveu este cartão. Nada foi gravado.' : e.message, 'erro'); } }
 }
 

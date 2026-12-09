@@ -90,3 +90,42 @@ test('recusa do modelo: mensagem amigável; falha do modelo: 502 sem detalhes; t
   assert.equal(f.status, 502); assert.ok(!(await f.text()).includes('SEGREDO')); assert.ok(!log.includes('SEGREDO') && /529/.test(log), 'só nome e status no log');
   const cort = await (await tratar(pedir(ok), montar({ modelo: async () => ({ texto: 'abc', parada: 'max_tokens' }) }).deps)).json(); assert.match(cort.aviso, /cortada/);
 });
+
+// ---------------------------------------------------------------- IA de quem avalia (pareceres)
+const { montarPedidoAvaliacao, camposEvidencia, ACOES_AVALIADOR } = await import('../supabase/functions/assistente/pedido.js');
+const EVID = { id: 'EV-1', titulo: 'Relatório da clínica', descricao: 'Contato ana@x.invalid, 123.456.789-09.', periodo: '2026/2', versao: '1', unidade: 'Clínica', origem: 'Odontologia', classificacao: 'restrito', validade: '2027-06-30', situacao: 'enviada', responsavel: 'coord_odo', referencia: 'https://segredo.invalid/pasta',
+  anexos: [{ caminho: 'integra-cu/EV-1/relatorio-ANA-SILVA.pdf', nome: 'relatorio-ANA-SILVA.PDF', tamanho: 10 }], parecer: { texto: 'Falta o período. Fale com maria@y.invalid', por: 'dir_acad' }, indicadores: ['3.5'], requisitos: [], cursos: ['odo'], autorizados: ['SEGREDO-AUTORIZADO'] };
+function montarAval({ evidencia = EVID, cartoes = [CARTAO], evidenciasDaTarefa = [EVID], ...resto } = {}) {
+  const chamadas = { modelo: [], rpcs: [], leituras: [] };
+  const q = t => { const f = {}; const o = { select: () => o, eq: (c, v) => { f[c] = v; return o; }, contains: () => o, limit: () => o,
+    maybeSingle: async () => { chamadas.leituras.push([t, f.col, f.id]); const d = f.col === 'evidencias' ? (f.id === 'EV-1' ? evidencia : evidenciasDaTarefa.find(x => x.id === f.id)) : f.col === 'cartoes' ? cartoes[0] : null; return { data: d ? { dados: d } : null, error: null }; },
+    then: r => r({ data: cartoes.map(dados => ({ dados })), error: null }) }; return o; };
+  const sb = { auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) }, from: q, rpc: async (fn, a) => { chamadas.rpcs.push([fn, a]); return fn === 'ia_reservar' ? { data: 9, error: null } : { data: null, error: null }; } };
+  return { chamadas, deps: { projeto: 'integra-cu', origens: ['https://sidiao-collab.github.io'], chave: true, supabaseDeUsuario: () => sb, modelo: async p => { chamadas.modelo.push(p); return { texto: 'Parecer rascunhado.', parada: 'end_turn', entrada: 500, saida: 100 }; }, ...resto } };
+}
+test('IA do avaliador: parecer de evidência usa só dados cadastrais (sem link, nome de arquivo, responsável, autorizados nem CPF/e-mail)', async () => {
+  const { deps, chamadas } = montarAval();
+  const r = await tratar(pedir({ acao: 'parecer_aceitar', alvoId: 'EV-1' }), deps), j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.texto, 'Parecer rascunhado.'); assert.match(j.aviso, /Rascunho gerado por IA/);
+  const enviado = JSON.stringify(chamadas.modelo[0]);
+  for (const proibido of ['segredo.invalid', 'ANA-SILVA', 'coord_odo', 'SEGREDO-AUTORIZADO', 'ana@x', 'maria@y', '123.456.789-09', 'COMENTARIO-PROIBIDO', 'dir_acad', 'caminho']) assert.ok(!enviado.includes(proibido), proibido + ' vazou');
+  for (const permitido of ['EV-1', 'Relatório da clínica', '2026/2', 'pdf', 'quantidade_de_anexos', 'tem_link_ou_pasta', 'Conferida com o sistema de origem', 'NÃO teve acesso ao conteúdo']) assert.ok(enviado.includes(permitido), permitido + ' faltou');
+  assert.deepEqual(chamadas.rpcs.find(c => c[0] === 'ia_reservar')[1], { p_projeto: 'integra-cu', p_acao: 'parecer_aceitar', p_cartao: 'EV-1' });
+});
+test('IA do avaliador: evidência sigilosa não vai ao modelo; evidência que a pessoa não enxerga: 404', async () => {
+  const sig = montarAval({ evidencia: { ...EVID, classificacao: 'sigiloso' } }), r = await tratar(pedir({ acao: 'parecer_devolver', alvoId: 'EV-1' }), sig.deps);
+  assert.equal(r.status, 403); assert.match((await r.json()).erro, /sigilosa/); assert.equal(sig.chamadas.modelo.length, 0);
+  const nada = montarAval({ evidencia: null }); assert.equal((await tratar(pedir({ acao: 'parecer_aceitar', alvoId: 'EV-1' }), nada.deps)).status, 404); assert.equal(nada.chamadas.modelo.length, 0);
+});
+test('IA do avaliador: parecer da tarefa junta as evidências não sigilosas dela e nunca chama o modelo com as sigilosas', async () => {
+  const sig = { ...EVID, id: 'EV-SEGREDO', titulo: 'TITULO-SIGILOSO', classificacao: 'sigiloso' };
+  const { deps, chamadas } = montarAval({ cartoes: [{ ...CARTAO, evidencias: ['EV-1', 'EV-SEGREDO'] }], evidenciasDaTarefa: [EVID, sig] });
+  const r = await tratar(pedir({ acao: 'parecer_aprovar', alvoId: 'PLN-05' }), deps); assert.equal(r.status, 200);
+  const enviado = chamadas.modelo[0].pedido; assert.match(enviado, /<tarefa>/); assert.match(enviado, /<evidencias_da_tarefa>/); assert.ok(enviado.includes('Relatório da clínica')); assert.ok(!enviado.includes('TITULO-SIGILOSO'));
+});
+test('IA do avaliador: ações do avaliador e o contrato do pedido', () => {
+  assert.deepEqual(Object.keys(ACOES_AVALIADOR), ['parecer_aceitar', 'parecer_devolver', 'parecer_aprovar', 'parecer_ajustes']);
+  assert.deepEqual(Object.keys(camposEvidencia(EVID)).sort(), ['classificacao', 'codigo', 'cursos', 'descricao', 'indicadores', 'origem', 'parecer_anterior', 'periodo', 'quantidade_de_anexos', 'requisitos', 'situacao', 'tem_link_ou_pasta', 'tipos_de_arquivo', 'titulo', 'unidade', 'validade', 'versao']);
+  assert.deepEqual(camposEvidencia(EVID).tipos_de_arquivo, ['pdf']); assert.throws(() => montarPedidoAvaliacao('explicar', {}), /Ação inválida/);
+  for (const a of Object.values(ACOES_AVALIADOR)) assert.match(a.instrucao, /Nunca afirme que o conteúdo foi conferido/);
+});

@@ -14,12 +14,12 @@ export class BackendSupabase {
     return !!data.session;
   }
   /** Assistente de IA (função no servidor; a chave da IA nunca chega ao navegador). Devolve { texto, aviso } ou lança Error com a mensagem do servidor. */
-  async assistente(acao, cartaoId) {
+  async assistente(acao, alvoId) {
     const { data } = await this.sb.auth.getSession();
     if (!data.session) throw new Error('Entre no sistema para usar o assistente.');
     let r;
     try {
-      r = await fetch(`${this.cfg.supabaseUrl}/functions/v1/assistente`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token, apikey: this.cfg.supabaseAnonKey }, body: JSON.stringify({ acao, cartaoId }) });
+      r = await fetch(`${this.cfg.supabaseUrl}/functions/v1/assistente`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token, apikey: this.cfg.supabaseAnonKey }, body: JSON.stringify({ acao, alvoId }) });
     } catch { throw new Error('Sem conexão com o assistente. Tente de novo.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'O assistente não respondeu. Tente de novo.');

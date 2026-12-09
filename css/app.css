@@ -35,6 +35,17 @@ code { background: #eceae4; padding: .05rem .3rem; border-radius: 3px; font-size
 .subabas { display: flex; gap: .3rem; flex-wrap: wrap; margin: 0 0 .7rem; }
 .subaba { padding: .4rem .8rem; border-radius: 999px; border: 1px solid var(--marca-1); color: var(--marca-1); text-decoration: none; font-size: .9rem; background: #fff; }
 .subaba.ativa { background: var(--marca-1); color: #fff; font-weight: 600; }
+.grafico { list-style: none; margin: 0; padding: 0; } .grafico-linha { display: grid; grid-template-columns: minmax(6.5rem, 34%) 1fr auto; gap: .5rem; align-items: center; padding: .15rem 0; font-size: .9rem; }
+.gl-rotulo a { color: inherit; } .gl-valor { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tinta-2); }
+.g-svg { width: 100%; height: auto; display: block; max-width: 640px; } .g-txt { font: 13px sans-serif; fill: #3c4660; } .g-grade { stroke: #d5d9e4; stroke-width: 1; } .g-eixo { stroke: #6b7490; stroke-width: 1.5; }
+.g-linha { stroke-width: 3; fill: none; } .g-l1 { stroke: #011753; } .g-l2 { stroke: #b45309; stroke-dasharray: 9 5; } .g-l3 { stroke: #0f766e; stroke-dasharray: 2 5; stroke-linecap: round; }
+.g-s1 { fill: #011753; } .g-s2 { fill: #b45309; } .g-s3 { fill: #0f766e; }
+.g-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .4rem 0; padding: 0; font-size: .9rem; } .g-chave { width: 2.1rem; height: .8rem; vertical-align: middle; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.previa { margin: .6rem 0; border: 1px solid var(--linha); border-radius: var(--raio); padding: .4rem; background: #fff; max-height: 70vh; overflow: auto; } .previa[hidden] { display: none; }
+.previa img { max-width: 100%; height: auto; display: block; margin: 0 auto; } .previa iframe { width: 100%; height: 60vh; border: 0; }
+.conferir { border: 1px solid var(--linha-forte); border-radius: var(--raio); padding: .5rem .8rem; margin: .6rem 0; background: var(--papel); } .conferir h3 { margin: .1rem 0 .3rem; font-size: 1rem; }
+.conf-lista { list-style: none; margin: .3rem 0; padding: 0; } .conf-lista li { padding: .15rem 0; } .conf-lista .conf-nao { color: var(--nao-t); font-weight: 600; } .conf-lista .conf-ok span { color: var(--ok-t, #0f6b3a); }
 .aba:hover { background: rgba(255, 255, 255, .1); } .aba.ativa { border-bottom-color: #fff; color: #fff; font-weight: 600; }
 .aba.minhas { margin-left: auto; border-left: 1px solid rgba(255, 255, 255, .3); }
 

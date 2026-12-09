@@ -1,10 +1,28 @@
 // Peças comuns às telas: faixa de recomendação, botão de ação recomendada e glossário.
-import { esc, hojeISO, dialogo, fmtData, toast } from '../ui.js';
+import { esc, hojeISO, dialogo, dialogoForm, fmtData, toast } from '../ui.js';
 import { recomendacaoDaTela, estadoDe } from '../logic/recomendacoes.js';
 import { exemplosDe, NAO_SERVE } from '../logic/exemplos.js';
 import { MODELOS, documentoDe } from '../logic/modelos.js';
 import { montarDocx } from '../logic/docx.js';
 import { baixar } from '../ui.js';
+
+/** O assistente de IA para quem avalia (rascunho de parecer): só com a função ligada e para admin, gestor e validador. */
+export const iaDoAvaliador = app => app.backend?.modo === 'equipe' && app.backend.cfg?.assistente === true && ['admin', 'gestor', 'validador'].includes(app.perfil()?.papel);
+const INTRO_IA = '<p><button type="button" class="btn" data-ia-rascunho>✨ Rascunhar com IA</button></p><p class="nota ia-nota">O rascunho usa só os dados cadastrais (não lê o arquivo). Confira e edite antes de enviar: quem decide é você.</p>';
+/** Formulário de parecer ou justificativa com o botão de rascunho da IA. O texto vai para o campo `campo`, que a pessoa edita; nada é enviado sozinho. */
+export function dialogoFormIA(app, cfg, { acao, alvo, campo, ativo = true }) {
+  const ia = ativo && iaDoAvaliador(app), dl = dialogoForm({ ...cfg, intro: (cfg.intro || '') + (ia ? INTRO_IA : '') });
+  const b = ia && dl.el.querySelector('[data-ia-rascunho]'), nota = ia && dl.el.querySelector('.ia-nota');
+  if (b) b.addEventListener('click', () => {
+    b.disabled = true; nota.textContent = 'Preparando o rascunho…';
+    app.backend.assistente(acao, alvo).then(r => {
+      const t = dl.el.querySelector(`[name="${campo}"]`);
+      if (t) { t.value = t.value.trim() ? t.value.trim() + '\n\n' + r.texto : r.texto; t.focus(); }
+      nota.textContent = r.aviso || 'Rascunho gerado por IA: confira e edite antes de enviar.';
+    }).catch(err => { nota.textContent = err.message; }).finally(() => { b.disabled = false; });
+  });
+  return dl;
+}
 
 /** Troca {id_do_cargo} pelo nome do cargo. */
 export const comCargos = (app, texto) => esc(texto).replace(/\{([a-z_0-9]+)\}/g, (_, id) => esc(app.cargo(id)));

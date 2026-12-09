@@ -525,7 +525,7 @@ await caso('assistente de IA: aparece só se ligado e fora do perfil leitor; res
     return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ erro: 'Você chegou ao limite de 20 pedidos por dia. Tente amanhã.' }) }); });
   await pg.getByRole('button', { name: 'Explicar o que entregar' }).click(); await pg.waitForSelector('.ia-texto');
   assert.match(await pg.locator('.ia-saida').innerText(), /Passo 1[\s\S]*<img src=x[\s\S]*Rascunho gerado por IA/); assert.equal(await pg.locator('.ia-saida img').count(), 0); assert.equal(await pg.evaluate(() => window.__xss), undefined);
-  assert.deepEqual(chamadas[0], { auth: 'Bearer token-de-teste', apikey: 'chave-publicavel-de-teste', corpo: { acao: 'explicar', cartaoId: 'PLN-05' } });
+  assert.deepEqual(chamadas[0], { auth: 'Bearer token-de-teste', apikey: 'chave-publicavel-de-teste', corpo: { acao: 'explicar', alvoId: 'PLN-05' } });
   await pg.getByRole('button', { name: 'Rascunhar o documento' }).click(); await pg.waitForFunction(() => /limite de 20/.test(document.querySelector('.ia-saida').textContent));
   for (let i = errosJS.length - 1; i >= 0; i--) if (/status of 429/.test(errosJS[i])) errosJS.splice(i, 1); // o 429 é o caso simulado
   assert.equal(await pg.locator('[data-ak="ia"]').first().isDisabled(), false, 'botões voltam a funcionar'); assert.equal(chamadas[1].corpo.acao, 'rascunhar');
@@ -568,11 +568,54 @@ await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e c
   await pg.waitForSelector('.abas button[data-a="mais"].ativa', { timeout: 5000 }); // Mais fica marcado dentro de uma tela de apoio
   assert.deepEqual(await pg.locator('.subabas .subaba').allInnerTexts(), ['Requisitos e docentes', 'Cursos'], 'o regulatório reúne requisitos e cursos');
   await pg.goto(BASE + '#/relatorios'); await pg.waitForSelector('.subabas');
-  assert.deepEqual(await pg.locator('.subabas .subaba').allInnerTexts(), ['Resumo', 'Checklist', 'Relatórios'], 'o painel reúne resumo, checklist e relatórios');
+  assert.deepEqual(await pg.locator('.subabas .subaba').allInnerTexts(), ['Resumo', 'Evolução', 'Checklist', 'Relatórios'], 'o painel reúne resumo, evolução, checklist e relatórios');
   assert.ok(await pg.locator('.abas a.ativa', { hasText: 'Painel' }).count(), 'Painel fica marcado dentro do checklist e dos relatórios');
   assert.equal(await pg.locator('.topo-botoes a[href="#/ajuda"]').count(), 1, 'a ajuda é o "?" do topo');
   await pg.setViewportSize({ width: 390, height: 800 }); assert.deepEqual(await rotulos('.barra-inferior .bi'), ['Hoje', 'Painel', 'Tarefas', 'Evidências', 'Mais']);
   await pg.screenshot({ path: join(SAIDA, 'celular-menu-gestao.png') }); await cx.close();
+});
+
+await caso('evolução: gráficos e tabelas leem o que o sistema gravou; a curva só aparece com datas, e no celular nada transborda', async () => {
+  const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'pi'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'pi'); await pg.setViewportSize({ width: 390, height: 800 });
+  await pg.goto(BASE + '#/evolucao'); await pg.waitForSelector('.tiles .tile');
+  assert.equal(await pg.locator('.g-svg').count(), 0, 'sem registros datados, sem curva (nada é inventado)');
+  assert.match(await pg.locator('#conteudo').innerText(), /A curva aparece quando houver registros em duas semanas/);
+  assert.equal(await pg.locator('.tiles .tile').count(), 4); assert.ok(await pg.locator('.grafico-linha').count() >= 14, 'barras de etapa, checklist e eixos');
+  assert.deepEqual(await pg.locator('.grafico').first().locator('.gl-rotulo').allInnerTexts(), ['A fazer', 'Em execução', 'Em validação', 'Concluído'], 'quatro etapas');
+  await pg.evaluate(() => { const a = globalThis.__app, d = n => new Date(Date.now() - n * 864e5).toISOString(), [c1, c2] = a.store.lista('cartoes'); a.store.dados.cartoes.set(c1.id, { ...c1, fase: 'concluido', concluidoEm: d(15) }); a.store.dados.cartoes.set(c2.id, { ...c2, fase: 'concluido', concluidoEm: d(2) }); a.render(); });
+  await pg.waitForSelector('.g-svg');
+  assert.equal(await pg.locator('.g-legenda li').count(), 3); assert.match(await pg.locator('.g-legenda li').first().innerText(), /Tarefas concluídas: 2/);
+  assert.match(await pg.locator('.g-svg').getAttribute('aria-label'), /Tarefas concluídas 2/, 'o gráfico tem descrição em texto');
+  assert.ok(await pg.locator('#conteudo .tabela').count() >= 4, 'eixos, cursos, cargos e semanas em tabela');
+  assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sem rolagem horizontal da página no celular');
+  await pg.screenshot({ path: join(SAIDA, 'celular-evolucao.png'), fullPage: true }); await cx.close();
+});
+
+await caso('avaliador: o administrador vê "Aceitar" e "Devolver", o que conferir, a visualização do anexo e o rascunho da IA; o executor não vê os botões', async () => {
+  const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'admin_inst'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'admin_inst');
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+  await pg.evaluate(png => { const a = globalThis.__app, c = a.store.lista('cartoes').find(x => x.aceite);
+    a.store.dados.evidencias.set('EV-AV', { id: 'EV-AV', v: 1, titulo: 'Relatório de teste', periodo: '2026/2', versao: '1', origem: 'Odontologia', classificacao: 'interno', responsavel: 'coord_odo', situacao: 'enviada', parecer: null, autorizados: [], versoes: [], indicadores: ['3.5'], requisitos: [], cursos: ['odo'], anexos: [{ caminho: 'integra-cu/EV-AV/foto.png', nome: 'foto.png', tamanho: 1 }, { caminho: 'integra-cu/EV-AV/planilha.xlsx', nome: 'planilha.xlsx', tamanho: 1 }] });
+    a.store.dados.cartoes.set(c.id, { ...c, evidencias: [...c.evidencias, 'EV-AV'] });
+    a.backend.urlAnexo = async () => png; a.backend.modo = 'equipe'; a.backend.cfg = { assistente: true };
+    a.backend.assistente = async (acao, alvo) => ({ texto: `Rascunho para ${acao} ${alvo}`, aviso: 'Rascunho gerado por IA: confira antes de usar.' });
+    a.abrirEvidencia('EV-AV'); }, PNG);
+  const dl = pg.locator('dialog[open]'); await dl.waitFor();
+  assert.equal(await dl.locator('button[data-ae="aceitar"]').count(), 1, 'o administrador aceita'); assert.equal(await dl.locator('button[data-ae="devolver"]').count(), 1, 'o administrador devolve');
+  assert.match(await dl.locator('.conferir').innerText(), /critério de aceite[\s\S]*Tem 2 anexo/);
+  await dl.locator('button[data-ae="ver-anexo"]').first().click(); await dl.locator('#previa-anexo img').waitFor(); assert.equal(await dl.locator('#previa-anexo[hidden]').count(), 0, 'a imagem aparece no próprio diálogo');
+  await dl.locator('button[data-ae="ver-anexo"]').nth(1).click(); await pg.waitForFunction(() => /não abre aqui/.test(document.querySelector('#previa-anexo')?.textContent || ''));
+  await dl.locator('button[data-ae="devolver"]').click(); const form = pg.locator('dialog[open]').last();
+  await form.locator('[data-ia-rascunho]').click(); await pg.waitForFunction(() => /Rascunho para parecer_devolver EV-AV/.test(document.querySelector('dialog[open]:last-of-type textarea')?.value || document.querySelectorAll('dialog[open] textarea')[document.querySelectorAll('dialog[open] textarea').length - 1]?.value || ''));
+  assert.match(await form.locator('.ia-nota').innerText(), /Rascunho gerado por IA/); assert.equal(await form.locator('button[type=submit]').isEnabled(), true, 'a IA só preenche: quem envia é a pessoa');
+  await pg.evaluate(() => { const a = globalThis.__app; a.backend.modo = 'local'; delete a.backend.cfg; });
+  await fecharDialogos(pg); await pg.evaluate(() => { globalThis.__app.render(); });
+  await pg.selectOption('select[data-ac="trocar-perfil"]', 'coord_odo'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_odo');
+  await pg.evaluate(() => globalThis.__app.abrirEvidencia('EV-AV')); await pg.locator('dialog[open]').waitFor();
+  assert.equal(await pg.locator('dialog[open] button[data-ae="aceitar"]').count() + await pg.locator('dialog[open] [data-ae="devolver"]').count(), 0, 'quem executa não avalia');
+  await cx.close();
 });
 
 await caso('tarefas em foco: começa só com o que pede atenção; "Ver todas" e qualquer filtro mostram o plano inteiro', async () => {

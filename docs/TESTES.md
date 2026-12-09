@@ -187,3 +187,9 @@ Lógica, modelos e lembretes 43/43 (`tests/lembretes.test.mjs`), SQL 12/12, inte
 - **Exercitado (automático):** lógica 50, SQL 20 (inclui 0013 idempotente e sem aviso por e-mail; 0014 com contagem, nome inválido ignorado, resumo restrito e tabela ilegível pela API), interface 27 de 27 (menu com cinco destinos, abas do Painel e do Regulatório, "?" de ajuda, quatro etapas, arrastar e teclado).
 - **Aplicado no banco real:** 0013 (135 tarefas de "A planejar" para "A fazer"; 101 tarefas tiveram consultados unidos aos acompanhantes; nenhum aviso gerado) e 0014 (privilégios conferidos: anon e authenticated não leem `uso_telas`; só authenticated registra).
 - **Não exercitado:** o contador com uma pessoa real navegando (só a função no banco de ensaio) e o resumo na tela de Administração com dados. Os números aparecem conforme a equipe usa.
+
+## Avaliador, visualização de anexo e IA de parecer (09/12/2026)
+
+- **Defeito corrigido:** o administrador (conta da Direção Acadêmica) não via "Aceitar" e "Devolver" na evidência nem a evidência na lista "validar" do Hoje: a tela só reconhecia `validador` e `gestor`, embora o servidor já permitisse. Coberto por teste de lógica e de interface.
+- **Exercitado (automático):** lógica 56, SQL 21 (0015), assistente 17 (pedido de parecer sem link, nome de arquivo, responsável e autorizados; sigilosa recusada), interface 29 de 29 (botões, "O que conferir", visualização de imagem e de arquivo que não abre, rascunho da IA preenchendo o campo sem enviar).
+- **Não exercitado:** chamada real ao modelo (sem chave), abertura de anexo do Storage real e visualização de PDF em iframe no Chrome com URL assinada.

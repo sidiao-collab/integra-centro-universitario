@@ -121,3 +121,13 @@ Fontes técnicas (conferidas em 08/12/2026):
 - [ ] A instituição aceita processamento fora do Brasil para texto de planejamento, sem dado pessoal?
 - [ ] Quem paga, quem guarda a chave e qual o teto mensal?
 - [x] Começar sem campo de texto livre (decidido: v1 sem texto livre).
+
+## 10. IA para quem avalia (09/12/2026)
+
+Quem avalia (administrador, gestor e validador) ganha o botão **"Rascunhar com IA"** nos formulários de **aceitar** e **devolver** evidência e de **aprovar** e **pedir ajustes** em tarefa. O texto vai para o campo do parecer e a pessoa edita; **nada é enviado nem decidido pela IA**. Ações novas: `parecer_aceitar`, `parecer_devolver`, `parecer_aprovar`, `parecer_ajustes` (migração `0015`: só admin, gestor e validador; mesmo limite de 20 por dia).
+
+- **O que entra:** título, descrição, período, versão, unidade, origem, classificação, validade, situação, quantidade e **tipo** (extensão) dos anexos, se há link, parecer anterior, vínculos, e da tarefa: título, entrega, critério de aceite, subtarefas. Tudo passa por `redigir` (CPF, e-mail, telefone).
+- **O que NÃO entra:** o conteúdo do arquivo, o link, o nome do arquivo, quem enviou, quem pode ler, comentários e histórico. **Evidência sigilosa nunca vai ao modelo** (a função devolve 403).
+- **A IA não viu o arquivo:** a instrução obriga a deixar entre colchetes o que a pessoa deve confirmar abrindo a evidência. Quem avalia confere pelo botão **Visualizar**.
+- **Para ligar:** a mesma chave da seção 3 (`ANTHROPIC_API_KEY`) e `assistente: true` em `js/config.js`. Sem a chave, a função responde 503 e o botão não deve ser exposto (`assistente: false`).
+- **LGPD:** o texto cadastral sai do Brasil para a API da IA. A decisão do Jurídico/DPO da seção 8 continua pendente; a evidência "restrita" também vai (só os dados cadastrais), a "sigilosa" nunca.

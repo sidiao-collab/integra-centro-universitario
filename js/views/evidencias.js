@@ -5,7 +5,8 @@ import { esc, chip, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, 
 import { podeLerEvidencia, CLASSIFICACOES, ehGestor } from '../logic/fluxo.js';
 import { autoAposEvidencia } from '../logic/recomendacoes.js';
 import { agoraISO } from '../store.js';
-import { blocoExemplos } from './comum.js';
+import { blocoExemplos, dialogoFormIA } from './comum.js';
+import { conferenciasEvidencia, criteriosDe } from '../logic/conferencias.js';
 
 const SIT = { enviada: '… enviada — aguarda validação', aceita: '✓ aceita', devolvida: '↩ devolvida' };
 
@@ -46,6 +47,23 @@ const novoId = app => app.backend.modo === 'equipe'
   ? 'EV-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomUUID().slice(0, 4).toUpperCase()
   : 'EV-' + String(app.store.lista('evidencias').map(e => Number(e.id.slice(3)) || 0).reduce((a, b) => Math.max(a, b), 0) + 1).padStart(4, '0');
 
+/** "O que conferir": critério de aceite das tarefas ligadas e as conferências automáticas dos dados cadastrais. */
+function blocoConferir(e, cart, p, hoje) {
+  const crit = criteriosDe(cart), conf = conferenciasEvidencia(e, cart, hoje, p.id);
+  return `<section class="conferir" aria-label="O que conferir"><h3>O que conferir</h3>
+    ${crit.length ? `<ul class="lista">${crit.map(k => `<li><strong>${esc(k.id)}</strong> · critério de aceite: ${esc(k.aceite)}</li>`).join('')}</ul>` : '<p class="nota">Nenhuma tarefa vinculada tem critério de aceite.</p>'}
+    <ul class="conf-lista">${conf.map(x => `<li class="${x.ok === false ? 'conf-nao' : x.ok ? 'conf-ok' : ''}"><span aria-hidden="true">${x.ok === false ? '✕' : x.ok ? '✓' : '•'}</span> ${esc(x.texto)}</li>`).join('')}</ul>
+    <p class="nota">Estas conferências olham só os dados cadastrais. O conteúdo do arquivo é você quem confere: use "Visualizar".</p></section>`;
+}
+const EXT_IMG = /\.(png|jpe?g|gif|webp)$/i, EXT_PDF = /\.pdf$/i;
+/** Visualização do anexo dentro do diálogo (imagem ou PDF). Outros tipos: orienta a abrir em outra aba. O acesso é conferido no servidor a cada pedido. */
+async function previaDe(app, anexo) {
+  const url = await app.backend.urlAnexo(anexo.caminho), nome = String(anexo.nome || '');
+  if (EXT_IMG.test(nome)) { const i = document.createElement('img'); i.src = url; i.alt = `Visualização de ${nome}`; return i; }
+  if (EXT_PDF.test(nome)) { const f = document.createElement('iframe'); f.src = url; f.title = `Visualização de ${nome}`; f.referrerPolicy = 'no-referrer'; return f; }
+  const p = document.createElement('p'); p.textContent = `"${nome}" não abre aqui. Use "Abrir" para ver em outra aba ou baixar.`; return p;
+}
+
 export function novaEvidencia(app, pre = {}) {
   const p = app.perfil();
   const cartao = pre.cartao && app.store.get('cartoes', pre.cartao);
@@ -78,20 +96,22 @@ export function abrirEvidencia(app, id) {
   const s = app.store, e = s.get('evidencias', id), p = app.perfil(); if (!e) { toast('Evidência não encontrada.', 'erro'); return; }
   const cart = s.lista('cartoes').filter(c => c.evidencias.includes(id));
   if (!podeLerEvidencia(p, e, cart)) { dialogo({ titulo: `${id} · acesso restrito`, corpo: `<p>Esta evidência está classificada como <strong>${esc(e.classificacao)}</strong> e o seu perfil não tem autorização de leitura.</p><p>Responsável: ${esc(app.cargo(e.responsavel))}.</p>` }); return; }
-  const valida = p.papel === 'validador' || p.papel === 'gestor', dono = e.responsavel === p.id || ehGestor(p);
+  const valida = p.papel === 'validador' || ehGestor(p), dono = e.responsavel === p.id || ehGestor(p);
   const hist = s.historicoDe('evidencias', id);
   const corpo = `<p class="meta">${chip(SIT[e.situacao], 'ev-' + e.situacao)} ${chip(e.classificacao, 'cls-' + e.classificacao)} versão ${esc(e.versao)}</p>
     <dl class="ficha"><dt>Origem / autoria</dt><dd>${esc(e.origem)}</dd><dt>Período</dt><dd>${esc(e.periodo)}</dd><dt>Unidade</dt><dd>${esc(e.unidade || '—')}</dd>
       <dt>Validade</dt><dd>${fmtData(e.validade)}${e.validade && diasAte(e.validade) < 60 ? ' ' + chip(diasAte(e.validade) < 0 ? '⚠ vencida' : '⚠ vence em ' + diasAte(e.validade) + ' dias', 'alerta') : ''}</dd>
       <dt>Responsável</dt><dd>${app.pessoa(e.responsavel)}</dd>
       <dt>Referência privada</dt><dd>${e.referencia ? (/^https?:\/\//i.test(e.referencia) ? `<a href="${esc(e.referencia)}" target="_blank" rel="noopener noreferrer">${esc(e.referencia)}</a>` : `<code>${esc(e.referencia)}</code>`) : '—'}</dd>
-      <dt>Anexos</dt><dd>${anexosDe(e).map((a, i) => a.caminho ? `<button class="btn mini" data-ae="abrir-anexo" data-i="${i}">📎 ${esc(a.nome)}</button>` : `<span class="chip">📎 ${esc(a.nome)} (demonstração: não guardado)</span>`).join(' ') || 'Nenhum.'}</dd>
+      <dt>Anexos</dt><dd>${anexosDe(e).map((a, i) => a.caminho ? `<button class="btn mini" data-ae="ver-anexo" data-i="${i}">👁 Visualizar ${esc(a.nome)}</button> <button class="btn mini" data-ae="abrir-anexo" data-i="${i}" aria-label="Abrir ${esc(a.nome)} em outra aba">↗ Abrir</button>` : `<span class="chip">📎 ${esc(a.nome)} (demonstração: não guardado)</span>`).join(' ') || 'Nenhum.'}</dd>
       <dt>Descrição</dt><dd>${esc(e.descricao || '—')}</dd>
       <dt>Indicadores</dt><dd>${(e.indicadores || []).map(i => `<button class="link" data-a="indicador" data-id="${i}">${i}</button>`).join(' · ') || '—'}</dd>
       <dt>Requisitos</dt><dd>${(e.requisitos || []).join(' · ') || '—'}</dd>
       <dt>Cursos</dt><dd>${(e.cursos || []).map(c => esc(s.get('cursos', c)?.nome || c)).join(' · ') || '—'}</dd>
       <dt>Cartões</dt><dd>${cart.map(c => `<button class="link" data-a="cartao" data-id="${c.id}">${c.id}</button>`).join(' · ') || '—'}</dd>
       <dt>Parecer</dt><dd>${e.parecer ? `${esc(e.parecer.texto)} — ${app.pessoa(e.parecer.por)}, ${fmtData(e.parecer.em)}` : 'Sem parecer.'}</dd></dl>
+    <div class="previa" id="previa-anexo" tabindex="-1" hidden></div>
+    ${valida && e.situacao === 'enviada' ? blocoConferir(e, cart, p, hojeISO()) : ''}
     <div class="f-acoes">
       ${valida && e.situacao === 'enviada' ? '<button class="btn primario" data-ae="aceitar">✓ Aceitar</button><button class="btn" data-ae="devolver">↩ Devolver com justificativa</button>' : ''}
       ${dono && e.situacao !== 'aceita' ? '<button class="btn" data-ae="complementar">Complementar / nova versão</button>' : ''}
@@ -101,8 +121,8 @@ export function abrirEvidencia(app, id) {
     <details open><summary>Histórico (${hist.length})</summary><ul class="hist">${hist.map(h => `<li>${fmtQuando(h.quando)} · ${app.pessoa(h.quem)} · ${esc(h.acao)}${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</li>`).join('') || '<li>Sem registros.</li>'}</ul></details>`;
   const dl = dialogo({ titulo: `${id} · ${e.titulo}`, corpo, largo: true });
   const reabrir = () => { dl.fechar(); abrirEvidencia(app, id); };
-  const parecer = (situacao, rot, exige) => dialogoForm({ titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: rot,
-    async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]); reabrir(); } });
+  const parecer = (situacao, rot, exige) => dialogoFormIA(app, { titulo: `${id} · ${rot}`, campos: [{ n: 'texto', r: exige ? 'Justificativa (o que falta ou está inadequado)' : 'Parecer (o que foi conferido)', t: 'area', req: true, ajuda: AVISO_EMAIL }], enviar: rot,
+    async aoEnviar(v) { if (situacao === 'aceita' && e.responsavel === p.id) throw new Error('Quem enviou a evidência não a aceita: peça a outro validador.'); await s.gravar([{ col: 'evidencias', rec: { ...e, situacao, parecer: { texto: v.texto, por: p.id, em: hojeISO() } }, acao: rot.toLowerCase(), detalhe: v.texto }]); reabrir(); } }, { acao: situacao === 'aceita' ? 'parecer_aceitar' : 'parecer_devolver', alvo: id, campo: 'texto', ativo: e.classificacao !== 'sigiloso' });
   dl.el.addEventListener('change', async ev => {
     if (ev.target.dataset.ae !== 'arquivo' || !ev.target.files.length) return;
     try { const novos = await enviarArquivos(app, id, [...ev.target.files]), todos = [...anexosDe(e), ...novos];
@@ -113,6 +133,10 @@ export function abrirEvidencia(app, id) {
     if (a === 'aceitar') parecer('aceita', 'Aceitar', false);
     if (a === 'devolver') parecer('devolvida', 'Devolver', true);
     if (a === 'reabrir') parecer('enviada', 'Reabrir validação', true);
+    if (a === 'ver-anexo') {
+      const i = Number(ev.target.closest('button').dataset.i) || 0, a1 = anexosDe(e)[i], alvo = dl.el.querySelector('#previa-anexo'); alvo.hidden = false; alvo.textContent = 'Carregando o arquivo…';
+      try { alvo.replaceChildren(await previaDe(app, a1)); alvo.focus(); } catch (err) { alvo.textContent = err.message; }
+    }
     if (a === 'abrir-anexo') {
       // a aba é aberta no próprio toque: depois de esperar o servidor, o navegador do celular bloqueia a abertura
       const i = Number(ev.target.closest('button').dataset.i) || 0, aba = window.open('', '_blank'); if (aba) aba.opener = null;

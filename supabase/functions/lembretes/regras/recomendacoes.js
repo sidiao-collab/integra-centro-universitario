@@ -88,7 +88,7 @@ export function itensHoje(perfil, e, hoje) {
 
   for (const c of ativos.filter(c => c.fase === 'validacao' && podeAprovar(perfil, c)).sort((a, b) => (b.aprovador === eu) - (a.aprovador === eu) || ordCartao(a, b)))
     add('validar', c.id, { id: c.id, titulo: c.titulo, motivo: `Enviado por {${c.executor}}. Confira o critério de aceite e as evidências.`, acao: { rotulo: 'Validar', tipo: 'cartao', alvo: c.id } });
-  const validaEv = perfil.papel === 'validador' || perfil.papel === 'gestor';
+  const validaEv = ['validador', 'gestor', 'admin'].includes(perfil.papel);
   for (const x of e.evidencias.filter(x => x.situacao === 'enviada' && x.responsavel !== eu)) {
     const donos = e.cartoes.filter(c => (c.evidencias || []).includes(x.id));
     // a tarefa já está na lista (aprovar a tarefa aceita a evidência) ou voltou para quem faz: não repetir
@@ -182,7 +182,7 @@ export function recomendacaoDaTela(aba, e, perfil, hoje, catalogo, versao) {
   if (aba === 'evidencias') {
     const n = e.evidencias.filter(x => x.situacao === 'enviada').length, d = e.evidencias.filter(x => x.situacao === 'devolvida' && x.responsavel === perfil.id).length;
     if (d) return { texto: `Complementar ${d} evidência(s) devolvida(s)`, motivo: 'Leia a justificativa do validador e reenvie.', link: { aba: 'evidencias', params: { sit: 'devolvida' } }, rotulo: 'Ver devolvidas' };
-    if (n && (perfil.papel === 'validador' || perfil.papel === 'gestor')) return { texto: `Avaliar ${n} evidência(s) enviada(s)`, motivo: 'Aceite ou devolva com justificativa.', link: { aba: 'evidencias', params: { sit: 'enviada' } }, rotulo: 'Ver enviadas' };
+    if (n && ['validador', 'gestor', 'admin'].includes(perfil.papel)) return { texto: `Avaliar ${n} evidência(s) enviada(s)`, motivo: 'Aceite ou devolva com justificativa.', link: { aba: 'evidencias', params: { sit: 'enviada' } }, rotulo: 'Ver enviadas' };
     return { texto: 'Envie evidências a partir da sua tarefa', motivo: 'Assim os vínculos com indicadores e requisitos já vêm preenchidos.', link: { aba: 'hoje', params: {} }, rotulo: 'Ir para Hoje' };
   }
   if (aba === 'agenda') return e.meta.situacaoProcesso === 'em_verificacao' ? { texto: 'Informar a situação do processo', motivo: 'Já protocolado ou novo pedido? Disso dependem prazos e janela.', acao: 'editar-processo', rotulo: 'Informar agora' } : null;

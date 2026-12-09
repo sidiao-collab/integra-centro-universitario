@@ -462,3 +462,43 @@ test('13. toda tarefa tem exemplos do que serve como evidência (o modelo de doc
   const ind = b.cartoes.find(c => c.id === 'IND-3.5'), ex = X.exemplosDe(ind, INDICADORES_2017); assert.equal(ex.doCatalogo, true); assert.equal(ex.itens[0], 'Regulamento da extensão');
   assert.equal(X.exemplosDe(b.cartoes.find(c => c.id === 'PLN-10'), INDICADORES_2017).itens.some(x => /planilha geral/.test(x)), true);
 });
+
+// ---------------------------------------------------------------- painel de evolução
+const { inicioSemana, serieSemanal, montarEvolucao } = await import('../js/logic/evolucao.js');
+test('E1. evolução: semana começa na segunda-feira; série acumulada ignora o futuro e conta o que não tem data à parte', () => {
+  assert.equal(inicioSemana('2026-12-09'), '2026-12-07'); assert.equal(inicioSemana('2026-12-07'), '2026-12-07'); assert.equal(inicioSemana('2026-12-13'), '2026-12-07');
+  const s = serieSemanal([{ id: 'a', nome: 'A', datas: ['2026-11-18T10:00:00Z', '2026-11-19', '2026-12-08', '2027-01-05', undefined], itens: 6 }, { id: 'b', nome: 'B', datas: [], itens: 2 }], '2026-12-09');
+  assert.deepEqual(s.semanas, ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']);
+  assert.deepEqual(s.series[0].novos, [2, 0, 0, 1]); assert.deepEqual(s.series[0].acumulado, [2, 2, 2, 3]);
+  assert.deepEqual([s.series[0].total, s.series[0].semData, s.series[1].total, s.series[1].semData], [3, 3, 0, 2], 'o futuro e o item sem data não entram na curva, mas aparecem');
+  assert.deepEqual(serieSemanal([{ id: 'a', nome: 'A', datas: [], itens: 0 }], '2026-12-09').semanas, []);
+  const longa = serieSemanal([{ id: 'a', nome: 'A', datas: ['2025-01-06', '2026-12-08'], itens: 2 }], '2026-12-09', 4);
+  assert.equal(longa.semanas.length, 4); assert.deepEqual(longa.series[0].acumulado, [1, 1, 1, 2], 'o que veio antes do recorte entra no acumulado inicial');
+});
+test('E2. evolução: números da base inicial batem com a soma das partes e não inventam datas', () => {
+  const e = { ...estadoBase(), evidencias: [{ id: 'EV-1', situacao: 'aceita', parecer: { em: '2026-12-01' }, indicadores: ['3.5'], cursos: ['odo'] }, { id: 'EV-2', situacao: 'enviada', cursos: ['odo'] }] };
+  const ev = montarEvolucao(e, INDICADORES_2017, VERSAO_IAIE, '2026-12-09');
+  assert.equal(ev.etapas.reduce((a, x) => a + x.n, 0), ev.totalTarefas); assert.deepEqual(ev.etapas.map(x => x.id), ['fazer', 'execucao', 'validacao', 'concluido']);
+  assert.equal(ev.eixos.reduce((a, x) => a + x.aplicaveis, 0), ev.resumo.aplicaveis); assert.equal(ev.eixos.reduce((a, x) => a + x.comEvidencia, 0), 1);
+  assert.deepEqual([ev.resumo.evidenciasAceitas, ev.resumo.evidencias], [1, 2]); assert.equal(ev.resumo.ci, null, 'sem notas, sem CI');
+  assert.equal(ev.eixos.every(x => x.notaMedia === null), true, 'ausência de nota não vira nota 1');
+  assert.equal(ev.cursos.find(c => c.id === 'odo').evidencias, 1); assert.equal(ev.cargos.reduce((a, c) => a + c.abertas + c.concluidas, 0), ev.totalTarefas);
+  assert.deepEqual(ev.serie.series.map(x => x.total), [0, 1, 0]); assert.equal(ev.serie.semanas.length, 2, 'de 30/11 a 07/12');
+});
+
+// ---------------------------------------------------------------- quem avalia: conferências e botões
+const { conferenciasEvidencia, criteriosDe } = await import('../js/logic/conferencias.js');
+test('C1. conferências da evidência olham só os dados cadastrais e acusam o que falta', () => {
+  const ok = { id: 'EV-1', anexos: [{ nome: 'a.pdf' }], periodo: '2026/2', validade: '2027-01-01', indicadores: ['3.5'], responsavel: 'coord_odo' };
+  assert.deepEqual(conferenciasEvidencia(ok, [], '2026-12-09', 'dir_acad').map(x => x.ok), [true, true, true, true]);
+  const ruim = conferenciasEvidencia({ id: 'EV-2', periodo: ' ', validade: '2026-01-01', responsavel: 'dir_acad', classificacao: 'sigiloso' }, [], '2026-12-09', 'dir_acad');
+  assert.deepEqual(ruim.map(x => x.ok), [false, false, false, false, false, null]);
+  assert.match(ruim[2].texto, /Vencida em 01\/01\/2026/); assert.match(ruim[4].texto, /outra pessoa deve avaliar/); assert.match(ruim[5].texto, /IA não é usado/);
+  assert.deepEqual(criteriosDe([{ id: 'A', titulo: 't', aceite: 'x', produto: 'p' }, { id: 'B', titulo: 'u', aceite: '' }]).map(x => x.id), ['A']);
+});
+test('C2. o administrador (Direção Acadêmica) vê a evidência enviada na lista "validar" do Hoje', () => {
+  const e = { ...estadoBase(), evidencias: [{ id: 'EV-9', titulo: 'Sem tarefa', situacao: 'enviada', responsavel: 'coord_odo' }] };
+  const { itensHoje } = R; const admin = { id: 'admin_inst', papel: 'admin' };
+  assert.ok(itensHoje(admin, e, '2026-12-09').some(i => i.grupo === 'validar' && i.id === 'EV-9'), 'admin avalia a evidência');
+  assert.ok(!itensHoje({ id: 'coord_enf', papel: 'executor', cursos: ['enf'] }, e, '2026-12-09').some(i => i.id === 'EV-9'));
+});

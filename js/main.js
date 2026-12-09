@@ -12,6 +12,7 @@ import * as hoje from './views/hoje.js';
 import * as ajuda from './views/ajuda.js';
 import * as checklist from './views/checklist.js';
 import * as painel from './views/painel.js';
+import * as evolucao from './views/evolucao.js';
 import * as elegibilidade from './views/elegibilidade.js';
 import * as indicadores from './views/indicadores.js';
 import * as cursos from './views/cursos.js';
@@ -22,7 +23,7 @@ import * as relatorios from './views/relatorios.js';
 import * as admin from './views/admin.js';
 
 const ABAS = [
-  ['hoje', 'Hoje', hoje], ['painel', 'Painel', painel], ['checklist', 'Checklist', checklist], ['elegibilidade', 'Elegibilidade', elegibilidade], ['indicadores', 'Eixos e indicadores', indicadores],
+  ['hoje', 'Hoje', hoje], ['painel', 'Painel', painel], ['evolucao', 'Evolução', evolucao], ['checklist', 'Checklist', checklist], ['elegibilidade', 'Elegibilidade', elegibilidade], ['indicadores', 'Eixos e indicadores', indicadores],
   ['cursos', 'Cursos', cursos], ['kanban', 'Kanban', kanban], ['evidencias', 'Evidências', evidencias],
   ['agenda', 'Agenda e visita', agenda], ['relatorios', 'Relatórios', relatorios], ['admin', 'Fontes e administração', admin], ['ajuda', 'Ajuda', ajuda],
 ];
@@ -69,8 +70,8 @@ function lerHash() {
 }
 
 /** Telas irmãs ficam num só destino do menu, com abas dentro dele: Painel (resumo, checklist, relatórios) e Regulatório (requisitos e cursos). */
-const GRUPOS = { painel: ['painel', 'checklist', 'relatorios'], regulatorio: ['elegibilidade', 'cursos'] };
-const SUBROTULO = { painel: 'Resumo', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos' };
+const GRUPOS = { painel: ['painel', 'evolucao', 'checklist', 'relatorios'], regulatorio: ['elegibilidade', 'cursos'] };
+const SUBROTULO = { painel: 'Resumo', evolucao: 'Evolução', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos' };
 const grupoDe = aba => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba)) || '';
 /** Telas de apoio da visão completa: ficam atrás de "Mais" para o menu da gestão ter só cinco destinos. A Ajuda é o "?" do topo. */
 const SECUNDARIAS = [['indicadores', 'Indicadores', 'Os 50 indicadores do instrumento'], ['elegibilidade', 'Regulatório', 'Requisitos legais, corpo docente e cursos'], ['agenda', 'Agenda e visita', 'Processo, marcos e visita'], ['admin', 'Administração', 'Fontes, perfis e convites']];

@@ -80,7 +80,7 @@ export function render(app) {
   return `<nav class="subnav so-tela" aria-label="Seções">${nav.map(([id, r]) => `<a href="#${id}" data-a="rolar" data-alvo="${id}">${r}</a>`).join('')}</nav>
     ${secFontes(app)}${secCobertura(app)}${secMetas(app)}${secPerfis(app)}${secConfig(app)}${secUso(app)}`;
 }
-const TELAS = { hoje: 'Hoje', painel: 'Painel (resumo)', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos', indicadores: 'Indicadores', kanban: 'Tarefas', evidencias: 'Evidências', agenda: 'Agenda e visita', admin: 'Administração', ajuda: 'Ajuda' };
+const TELAS = { hoje: 'Hoje', painel: 'Painel (resumo)', evolucao: 'Evolução', checklist: 'Checklist', relatorios: 'Relatórios', elegibilidade: 'Requisitos e docentes', cursos: 'Cursos', indicadores: 'Indicadores', kanban: 'Tarefas', evidencias: 'Evidências', agenda: 'Agenda e visita', admin: 'Administração', ajuda: 'Ajuda' };
 /** Uso das telas nos últimos 14 dias: só contagem, para decidir o que cortar. */
 function secUso(app) {
   if (app.backend.modo !== 'equipe' || !['admin', 'gestor'].includes(app.perfil().papel)) return '';

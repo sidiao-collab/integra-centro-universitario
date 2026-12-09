@@ -387,3 +387,15 @@ test('SQL 20. 0014: contador de uso das telas só conta (sem quem), ignora nome 
   const cols = (await db.query(`select column_name from information_schema.columns where table_name = 'uso_telas' order by 1`)).rows.map(x => x.column_name);
   assert.deepEqual(cols, ['aberturas', 'dia', 'papel', 'projeto', 'tela'], 'nenhuma coluna identifica a pessoa');
 });
+
+test('SQL 21. 0015: ações de parecer da IA só para quem avalia; as antigas seguem valendo', async () => {
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  await db.exec(sql('0015_ia_avaliador.sql')); await db.exec(sql('0015_ia_avaliador.sql')); // idempotente
+  await db.exec('delete from public.ia_usos'); // testes anteriores já gastaram o limite diário
+  for (const a of ['parecer_aceitar', 'parecer_devolver', 'parecer_aprovar', 'parecer_ajustes']) assert.ok((await rpc(U.acad, `select public.ia_reservar($1, $2, 'EV-1') as id`, [P, a]))[0].id, a + ' para gestor');
+  await assert.rejects(rpc(U.odo, `select public.ia_reservar($1, 'parecer_aceitar', 'EV-1')`, [P]), /Só quem avalia/);
+  await assert.rejects(rpc(U.leitor, `select public.ia_reservar($1, 'parecer_aceitar', 'EV-1')`, [P]), /leitura/);
+  await assert.rejects(rpc(U.admin, `select public.ia_reservar($1, 'conferir', 'EV-1')`, [P]), /Ação inválida/);
+  assert.ok((await rpc(U.odo, `select public.ia_reservar($1, 'explicar', 'PLN-05') as id`, [P]))[0].id, 'executor segue usando explicar');
+  assert.ok((await rpc(U.admin, `select public.ia_reservar($1, 'parecer_aceitar', 'EV-1') as id`, [P]))[0].id, 'administrador avalia');
+});
