@@ -450,3 +450,13 @@ test('SQL 22. 0016 (auditoria): evidência alheia, segregação em dois passos, 
   assert.equal((await db.query(`select has_function_privilege('anon', 'app.eu(text)', 'execute') a, has_function_privilege('authenticated', 'app.eu(text)', 'execute') b`)).rows[0].a, false);
   assert.equal((await db.query(`select has_function_privilege('authenticated', 'app.eu(text)', 'execute') b`)).rows[0].b, true);
 });
+
+test('SQL 23. 0017: toda aprovação vai para a Direção Acadêmica, sem aviso, com histórico; idempotente', async () => {
+  await db.exec(`insert into public.registros (projeto, col, id, dados) values ('${P}', 'cartoes', 'OP-3', '{"id":"OP-3","executor":"dir_acad","aprovador":"dir_op","fase":"fazer"}'::jsonb), ('${P}', 'cartoes', 'OP-4', '{"id":"OP-4","executor":"nupeex","aprovador":"dir_op","fase":"fazer"}'::jsonb)`);
+  await db.exec('delete from public.avisos_fila'); await db.exec(sql('0017_aprovacao_so_dir_acad.sql')); await db.exec(sql('0017_aprovacao_so_dir_acad.sql'));
+  const r = (await db.query(`select id, dados->>'aprovador' a, versao from public.registros where col='cartoes' and id in ('OP-3','OP-4') order by id`)).rows;
+  assert.deepEqual(r.map(x => [x.id, x.a, x.versao]), [['OP-3', 'dir_acad', 2], ['OP-4', 'dir_acad', 2]], 'ajustou uma vez só');
+  assert.equal((await db.query(`select count(*)::int n from public.registros where col='cartoes' and dados->>'aprovador' is distinct from 'dir_acad'`)).rows[0].n, 0);
+  assert.equal((await db.query('select count(*)::int n from public.avisos_fila')).rows[0].n, 0, 'sem avisos');
+  assert.equal((await db.query(`select count(*)::int n from public.historico where acao='aprovador designado' and detalhe like '%dir_acad (toda aprovação%'`)).rows[0].n >= 2, true);
+});

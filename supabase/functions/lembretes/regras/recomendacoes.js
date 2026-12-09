@@ -5,6 +5,7 @@ import { contarOito, resumoElegibilidade } from './elegibilidade.js';
 import { simular, nsaValido } from './simulacao.js';
 import { montarChecklist } from './checklist.js';
 import { podeAprovar } from './fluxo.js';
+import { emRecesso, vencido, diasVencido, prazoCobravel } from './recesso.js';
 
 const dif = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 864e5);
 const PRI = { alta: 0, media: 1, baixa: 2 };
@@ -78,8 +79,8 @@ export function itensHoje(perfil, e, hoje) {
   const add = (grupo, chave, item) => { if (vistos.has(chave)) return; vistos.add(chave); out.push({ grupo, ...item }); };
   const prazo = c => c.prazoOficial || c.prazoInterno;
 
-  for (const c of meus.filter(c => prazo(c) && prazo(c) < hoje).sort(ordCartao))
-    add('vencido', c.id, { id: c.id, titulo: c.titulo, motivo: `Venceu há ${dif(hoje, prazo(c))} dia(s). Quem aprova: {${c.aprovador}}.`, acao: acaoDoExecutor(c) });
+  for (const c of meus.filter(c => vencido(prazo(c), hoje)).sort(ordCartao))
+    add('vencido', c.id, { id: c.id, titulo: c.titulo, motivo: `Venceu há ${diasVencido(prazo(c), hoje)} dia(s). Quem aprova: {${c.aprovador}}.`, acao: acaoDoExecutor(c) });
 
   for (const c of meus.filter(c => c.fase === 'execucao' && ultimaDecisao(c)?.tipo === 'devolução'))
     add('devolvido', c.id, { id: c.id, titulo: c.titulo, motivo: 'Devolvido: ' + ultimaDecisao(c).texto, acao: { rotulo: 'Corrigir e reenviar', tipo: 'cartao', alvo: c.id } });
@@ -102,8 +103,8 @@ export function itensHoje(perfil, e, hoje) {
     for (const c of filaHomologacao(e.cursos)) add('confirmar', 'curso:' + c.id, { id: c.nome, titulo: 'Homologar para a contagem dos oito', motivo: 'Ofertante, ato e relatório da visita já estão verificados.', acao: { rotulo: 'Homologar curso', tipo: 'link', aba: 'cursos', params: { c: c.id } } });
   }
 
-  for (const c of meus.filter(c => prazo(c) && dif(prazo(c), hoje) >= 0 && dif(prazo(c), hoje) <= 7).sort(ordCartao))
-    add('prazo', c.id, { id: c.id, titulo: c.titulo, motivo: dif(prazo(c), hoje) === 0 ? 'Vence hoje.' : `Vence em ${dif(prazo(c), hoje)} dia(s).`, acao: acaoDoExecutor(c) });
+  for (const c of meus.filter(c => !emRecesso(hoje) && prazo(c) && dif(prazoCobravel(prazo(c)), hoje) >= 0 && dif(prazoCobravel(prazo(c)), hoje) <= 7).sort(ordCartao))
+    add('prazo', c.id, { id: c.id, titulo: c.titulo, motivo: dif(prazoCobravel(prazo(c)), hoje) === 0 ? 'Vence hoje.' : `Vence em ${dif(prazoCobravel(prazo(c)), hoje)} dia(s).`, acao: acaoDoExecutor(c) });
 
   for (const x of e.evidencias.filter(x => x.responsavel === eu && x.validade && dif(x.validade, hoje) <= 60))
     add('documento', 'val:' + x.id, { id: x.id, titulo: x.titulo, motivo: dif(x.validade, hoje) < 0 ? 'Documento vencido: providencie a renovação.' : `Documento vence em ${dif(x.validade, hoje)} dia(s).`, acao: { rotulo: 'Renovar documento', tipo: 'evidencia', alvo: x.id } });

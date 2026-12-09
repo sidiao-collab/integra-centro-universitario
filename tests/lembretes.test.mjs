@@ -196,3 +196,9 @@ test('auditoria: provedor recusando tudo para depois de poucas falhas (não insi
   assert.equal(tentativas, 5); assert.equal(r.falhas, 5);
 });
 
+
+test('recesso: no período de 20/12 a 10/01 o lembrete diário e o semanal não saem; os avisos de movimentação seguem', async () => {
+  for (const tipo of ['dia', 'semana']) { const x = montar({ hoje: '2026-12-22' }); const r = await (await chamar(x.deps, { tipo })).json(); assert.match(r.ignorado, /recesso/); assert.equal(x.chamadas.enviados.length, 0, tipo); }
+  const x = montar({ hoje: '2026-12-22', destinatarios: DEST_AV, eventos: [ev(80, 'envio', [{ perfil: 'dir_acad', papel: 'aprovador' }])] });
+  const r = await (await chamar(x.deps, { tipo: 'avisos' })).json(); assert.ok(r.enviados > 0, 'aviso de movimentação não é cobrança');
+});

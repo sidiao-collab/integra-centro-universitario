@@ -2,6 +2,7 @@
 // deps: { projeto, segredo, provedor (boolean), ativo (boolean: liberado pelo responsável), hoje (AAAA-MM-DD, Brasília), db, enviar, pausa }
 import { itensHoje } from './regras/recomendacoes.js';
 import { montarDia, montarSemana, CARGOS_RESUMO } from './pedido.js';
+import { emRecesso } from './regras/recesso.js';
 import { montarAviso, montarAvisosAgrupados, AGRUPAR_ACIMA } from './avisos.js';
 
 const MAX_FALHAS = 5;
@@ -66,6 +67,7 @@ export async function executar(req, deps) {
   }
   if (corpo.tipo === 'avisos') return avisos(deps, simular);
   if ([0, 6].includes(diaDaSemana(deps.hoje))) return resp(200, { tipo, ignorado: 'fim de semana', enviados: 0 });
+  if (emRecesso(deps.hoje)) return resp(200, { tipo, ignorado: 'recesso de fim de ano (20/12 a 10/01): ninguém é cobrado', enviados: 0 });
 
   let destinatarios, cartoes, evidencias, requisitos, cursos, perfis;
   try { [destinatarios, cartoes, evidencias, requisitos, cursos, perfis] = await Promise.all([deps.db.destinatarios(), ...['cartoes', 'evidencias', 'requisitos', 'cursos', 'perfis'].map(c => deps.db.registros(c))]); }

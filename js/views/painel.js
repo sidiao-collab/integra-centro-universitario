@@ -3,6 +3,7 @@ import { esc, chip, fmtData, hojeISO, diasAte, ordNat } from '../ui.js';
 import { resumoElegibilidade, contarOito, analisarDocentes, STATUS_REQ } from '../logic/elegibilidade.js';
 import { simular, coberturaEvidencias, fmt2 } from '../logic/simulacao.js';
 import { ROTULO_FASE } from '../logic/fluxo.js';
+import { vencido } from '../logic/recesso.js';
 import { CANDIDATOS_CONFERENCIA } from '../../data/seed.js';
 import { checklistDe } from './checklist.js';
 
@@ -13,7 +14,7 @@ export function indicadoresDoPainel(app) {
   return {
     eleg: resumoElegibilidade(reqs), oito: contarOito(s.lista('cursos')), doc: analisarDocentes(s.cfg('docentes')),
     sim: simular(app.cat, s.lista('indicadores'), app.versao), cob: coberturaEvidencias(app.cat, s.lista('indicadores'), evs),
-    vencidos: ativos.filter(c => c.prazoInterno && c.prazoInterno < hoje || c.prazoOficial && c.prazoOficial < hoje),
+    vencidos: ativos.filter(c => vencido(c.prazoInterno, hoje) || vencido(c.prazoOficial, hoje)),
     direcao: ativos.filter(c => c.decisaoDirecao || (c.fase === 'validacao' && String(c.aprovador).startsWith('dir_'))),
     proximas: ativos.filter(c => c.prazoInterno && c.prazoInterno >= hoje).sort((a, b) => a.prazoInterno.localeCompare(b.prazoInterno) || ordNat(a.id, b.id)),
     bloqueados: ativos.filter(c => c.bloqueio), semProva: reqs.filter(r => r.status !== 'atende'),

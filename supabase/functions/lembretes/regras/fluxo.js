@@ -6,7 +6,8 @@ export const FASES = [
 ];
 export const ROTULO_FASE = Object.fromEntries(FASES);
 /** Aprovador padrão: a Direção Acadêmica; quando ela mesma executa, a Direção de Operações. */
-export const aprovadorPadrao = executor => (executor === 'dir_acad' ? 'dir_op' : 'dir_acad');
+// Toda aprovação é da Direção Acadêmica, inclusive das tarefas que ela mesma executa (decisão de 09/12/2026).
+export const aprovadorPadrao = () => 'dir_acad';
 const ORDEM = FASES.map(f => f[0]);
 
 export const PAPEIS = { admin: 'Administrador institucional', gestor: 'Gestor acadêmico / PI', validador: 'Validador', executor: 'Executor', leitor: 'Leitor' };

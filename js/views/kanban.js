@@ -3,6 +3,7 @@
 import { esc, chip, chipEv, fmtData, fmtQuando, hojeISO, diasAte, dialogo, dialogoForm, toast, ordNat, $, AVISO_EMAIL } from '../ui.js';
 import { FASES, ROTULO_FASE, validarMovimento, destinosPossiveis, podeEditarCartao, podeComentar, ehGestor, podeAprovar, aprovadorPadrao } from '../logic/fluxo.js';
 import { agoraISO } from '../store.js';
+import { vencido } from '../logic/recesso.js';
 import { novaEvidencia } from './evidencias.js';
 import { autoAposSubtarefas, faltaParaValidacao, acaoDoExecutor } from '../logic/recomendacoes.js';
 import { botaoAcao, termo, blocoExemplos, dialogoFormIA } from './comum.js';
@@ -33,7 +34,7 @@ export function filtrarCartoes(app, f = app.params) {
     if (f.lacuna === 'sem_evidencia' && c.evidencias.length) return false;
     if (f.prazo) {
       const d = c.prazoOficial || c.prazoInterno, n = diasAte(d);
-      if (f.prazo === 'vencido' && !(d && d < hoje && c.fase !== 'concluido')) return false;
+      if (f.prazo === 'vencido' && !(vencido(d, hoje) && c.fase !== 'concluido')) return false;
       if (f.prazo === '14d' && !(n !== null && n >= 0 && n <= 14 && c.fase !== 'concluido')) return false;
       if (f.prazo === 'sem' && d) return false;
     }
@@ -44,7 +45,7 @@ export function filtrarCartoes(app, f = app.params) {
 
 function cartaoHTML(app, c) {
   const p = app.perfil(), dest = destinosPossiveis(c, p, app.store.cfg('meta').regras), d = c.prazoOficial || c.prazoInterno, n = diasAte(d);
-  const venc = d && n < 0 && c.fase !== 'concluido';
+  const venc = vencido(d, hojeISO()) && c.fase !== 'concluido';
   return `<li class="cartao pri-${c.prioridade}${c.bloqueio ? ' bloqueado' : ''}" draggable="${dest.length ? 'true' : 'false'}" tabindex="0" data-id="${esc(c.id)}" aria-label="${esc(c.id)}: ${esc(c.titulo)}. ${esc(ROTULO_FASE[c.fase])}${c.bloqueio ? '. Bloqueado' : ''}">
     <div class="cartao-topo"><span class="cid">${esc(c.id)}</span>${c.bloqueio ? chip('⛔ Bloqueado', 'bloq', c.bloqueio.motivo) : ''}${c.critico ? chip('crítico', 'forte') : ''}</div>
     <button class="cartao-titulo link" data-a="cartao" data-id="${esc(c.id)}">${esc(c.titulo.length > 120 ? c.titulo.slice(0, 118) + '…' : c.titulo)}</button>

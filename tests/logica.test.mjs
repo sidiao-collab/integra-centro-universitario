@@ -228,7 +228,8 @@ test('5c. entrega crítica: executor e validador distintos (regra configurável)
   assert.match(validarMovimento(plan, 'validacao', p('coord_odo'), {}).erro, /Em execução/);
   assert.match(validarMovimento({ ...plan, fase: 'execucao', bloqueio: { motivo: 'x' } }, 'validacao', p('coord_odo'), {}).erro, /bloqueado/i);
   assert.deepEqual(destinosPossiveis(plan, p('rep_discente'), {}), []);
-  for (const k of CARTOES.filter(x => x.critico)) assert.notEqual(k.executor, k.aprovador, `${k.id}: crítico com executor ≠ aprovador`);
+  // Desde 09/12/2026 toda aprovação é da Direção Acadêmica, inclusive das tarefas dela: nesse caso a regra de entrega crítica impede a conclusão até se retirar a marca.
+  for (const k of CARTOES.filter(x => x.critico && x.executor !== 'dir_acad')) assert.notEqual(k.executor, k.aprovador, `${k.id}: crítico com executor ≠ aprovador`);
 });
 
 // ============================================================ 6. Edição concorrente e atomicidade
@@ -302,7 +303,7 @@ test('9. Hoje: poucos itens, em ordem de urgência, cada um com uma ação recom
   const inicio = R.itensHoje(odo, e, '2026-12-02');
   assert.deepEqual(inicio.map(i => i.id), ['CUR-ODO-ACA'], 'a coordenação vê só a própria entrega');
   assert.equal(inicio[0].grupo, 'comecar'); assert.equal(inicio[0].acao.rotulo, 'Enviar evidência'); assert.equal(R.urgentes(inicio), 0);
-  assert.equal(R.itensHoje(odo, e, '2027-01-10')[0].grupo, 'prazo', 'a 7 dias do prazo vira alerta');
+  assert.equal(R.itensHoje(odo, e, '2027-01-11')[0].grupo, 'prazo', 'a 7 dias do prazo vira alerta');
   assert.equal(R.itensHoje(odo, e, '2027-03-01')[0].grupo, 'vencido');
   // ordem: vencido → devolvido → validar → prazo → a começar
   const c = id => e.cartoes.find(k => k.id === id);
@@ -421,7 +422,7 @@ test('11. cada aba da planilha é uma atividade, com responsável, aprovador dis
   assert.equal(abas.length, 19, '18 abas + consolidação'); assert.ok(abas.every(c => c.pacote === PACOTE_PLANILHA));
   const nomes = abas.map(c => /aba "([^"]+)"/.exec(c.titulo)?.[1]).filter(Boolean);
   assert.deepEqual(nomes, ['IDENTIFICAÇÃO', 'MANTENEDORA E IES', 'ATOS E INDICADORES', 'CURSOS OFERTADOS', 'HISTÓRICO DE MATRÍCULAS', 'RELAÇÃO DE BOLSAS', 'INICIAÇÃO CIENTÍFICA', 'EXTENSÃO', 'MONITORIA', 'CORPO DOCENTE', 'COORDENADORES DE CURSO', 'TUTORES', 'POLOS EAD', 'EQUIPE MULTIDISCIPLINAR', 'TÉCNICO-ADMINISTRATIVO', 'INFRAESTRUTURA', 'CPA', 'AUTOAVALIAÇÃO (CPA)'], 'mesma ordem e nomes das abas do arquivo');
-  for (const c of abas) { assert.notEqual(c.executor, c.aprovador, c.id); assert.ok(c.subtarefas.length >= 4 && c.produto && c.aceite && c.descricao, c.id); assert.ok(!/\d{3}\.\d{3}\.\d{3}-\d{2}/.test(JSON.stringify(c)), 'nenhum CPF no sistema'); }
+  for (const c of abas) { if (c.executor !== 'dir_acad') assert.notEqual(c.executor, c.aprovador, c.id); assert.ok(c.subtarefas.length >= 4 && c.produto && c.aceite && c.descricao, c.id); assert.ok(!/\d{3}\.\d{3}\.\d{3}-\d{2}/.test(JSON.stringify(c)), 'nenhum CPF no sistema'); }
   const por = id => abas.find(c => c.id === id);
   assert.deepEqual([por('PLN-10').executor, por('PLN-10').requisitos, por('PLN-10').indicadores], ['pessoas', ['R03', 'R04', 'R10'], ['4.1', '4.2']]);
   assert.deepEqual(por('PLN-08').requisitos, ['R06']); assert.deepEqual(por('PLN-07').requisitos, ['R07']); assert.deepEqual(por('PLN-04').requisitos, ['R05']);
@@ -501,4 +502,24 @@ test('C2. o administrador (Direção Acadêmica) vê a evidência enviada na lis
   const { itensHoje } = R; const admin = { id: 'admin_inst', papel: 'admin' };
   assert.ok(itensHoje(admin, e, '2026-12-09').some(i => i.grupo === 'validar' && i.id === 'EV-9'), 'admin avalia a evidência');
   assert.ok(!itensHoje({ id: 'coord_enf', papel: 'executor', cursos: ['enf'] }, e, '2026-12-09').some(i => i.id === 'EV-9'));
+});
+
+import { emRecesso, prazoCobravel, vencido, diasVencido } from '../js/logic/recesso.js';
+import { itensHoje as itensRecesso } from '../js/logic/recomendacoes.js';
+import { aprovadorPadrao } from '../js/logic/fluxo.js';
+test('recesso 20/12 a 10/01: ninguém é cobrado; prazo dentro dele vale 11/01; atraso não conta o recesso', () => {
+  assert.equal(emRecesso('2026-12-19'), false); assert.equal(emRecesso('2026-12-20'), true); assert.equal(emRecesso('2027-01-10'), true); assert.equal(emRecesso('2027-01-11'), false);
+  assert.equal(prazoCobravel('2026-12-25'), '2027-01-11'); assert.equal(prazoCobravel('2026-12-19'), '2026-12-19'); assert.equal(prazoCobravel(''), '');
+  assert.equal(vencido('2026-12-15', '2026-12-18'), true); assert.equal(vencido('2026-12-15', '2026-12-24'), false, 'durante o recesso nada vence');
+  assert.equal(vencido('2026-12-25', '2027-01-11'), false, 'prazo do recesso vale 11/01: vence a partir de 12/01'); assert.equal(vencido('2026-12-25', '2027-01-12'), true);
+  assert.equal(diasVencido('2026-12-15', '2027-01-11'), 5, '27 dias corridos menos os 22 do recesso');
+  assert.equal(diasVencido('2026-12-15', '2026-12-18'), 3); assert.equal(diasVencido('2027-01-20', '2027-01-22'), 2);
+  assert.equal(aprovadorPadrao('dir_acad'), 'dir_acad'); assert.equal(aprovadorPadrao('nupeex'), 'dir_acad');
+});
+test('recesso: a tela Hoje não lista vencido nem "vence em breve" durante o recesso, e volta depois', () => {
+  const c = { id: 'T-1', titulo: 'Tarefa', fase: 'execucao', executor: 'nupeex', aprovador: 'dir_acad', prazoInterno: '2026-12-15', prioridade: 'media', evidencias: [], subtarefas: [], arquivado: false };
+  const est = { cartoes: [c], evidencias: [], requisitos: [], cursos: [], indicadores: [], fontes: [], metas: [] }, perfil = { id: 'nupeex', papel: 'executor', cursos: [] };
+  assert.ok(itensRecesso(perfil, est, '2026-12-18').some(i => i.grupo === 'vencido'));
+  assert.equal(itensRecesso(perfil, est, '2026-12-24').filter(i => ['vencido', 'prazo'].includes(i.grupo)).length, 0);
+  const depois = itensRecesso(perfil, est, '2027-01-12').find(i => i.grupo === 'vencido'); assert.match(depois.motivo, /Venceu há 6 dia/);
 });

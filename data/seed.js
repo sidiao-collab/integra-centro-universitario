@@ -190,8 +190,8 @@ const PRAZO = { 1: dias(14), 2: dias(42), 3: dias(70), 4: '' }; // semanas 1–2
 const ORIGEM = 'plano interno sugerido (ajustável)';
 // Executor e aprovador são pessoas (cargos) distintas; consultados e informados não repetem quem já tem papel no cartão.
 const semRepetir = (l, ...fora) => [...new Set(l)].filter(x => !fora.includes(x));
-// Toda aprovação é da Direção Acadêmica. Exceção: cartão executado por ela mesma (executor e aprovador não são a mesma pessoa).
-const aprovadorDe = executor => (executor === 'dir_acad' ? 'dir_op' : 'dir_acad');
+// Toda aprovação é da Direção Acadêmica, inclusive das tarefas que ela mesma executa (decisão de 09/12/2026).
+const aprovadorDe = () => 'dir_acad';
 const cartao = (id, titulo, o = {}) => ((c) => ({ ...c, aprovador: aprovadorDe(c.executor), consultados: [], informados: semRepetir([...c.consultados, ...c.informados], c.executor, aprovadorDe(c.executor)) }))({
   id, titulo, fase: o.fase || 'fazer', arquivado: false, bloqueio: o.bloqueio || null,
   tipo: o.tipo || 'acao', frente: o.frente || '', requisitos: o.requisitos || [], indicadores: o.indicadores || [], cursos: o.cursos || [],

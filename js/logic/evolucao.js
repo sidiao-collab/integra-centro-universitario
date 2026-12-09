@@ -2,6 +2,7 @@
 // Só usa datas que o próprio sistema gravou (conclusão da tarefa, aceite da evidência, avaliação do indicador).
 // Nada é estimado nem projetado: item sem data aparece em "sem data registrada", não some nem é inventado.
 import { simular } from './simulacao.js';
+import { vencido } from './recesso.js';
 import { FASES } from './fluxo.js';
 
 const DIA = 86400000;
@@ -37,7 +38,7 @@ const media = l => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
 export function montarEvolucao(e, catalogo, versao, hoje) {
   const cart = e.cartoes.filter(c => !c.arquivado), aceitas = e.evidencias.filter(x => x.situacao === 'aceita');
   const concl = cart.filter(c => c.fase === 'concluido'), avaliados = e.indicadores.filter(i => Number.isInteger(i.nota));
-  const vencida = c => c.fase !== 'concluido' && ((c.prazoInterno && c.prazoInterno < hoje) || (c.prazoOficial && c.prazoOficial < hoje));
+  const vencida = c => c.fase !== 'concluido' && (vencido(c.prazoInterno, hoje) || vencido(c.prazoOficial, hoje));
 
   const serie = serieSemanal([
     { id: 'tarefas', nome: 'Tarefas concluídas', datas: concl.map(c => c.concluidoEm), itens: concl.length },
