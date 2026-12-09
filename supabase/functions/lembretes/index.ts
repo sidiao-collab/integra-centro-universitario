@@ -21,7 +21,7 @@ const db = {
 async function enviar({ para, assunto, html, texto, tag }: { para: string; assunto: string; html: string; texto: string; tag: string }) {
   const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': chave, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ sender: { name: nomeRemetente, email: remetente }, to: [{ email: para }], subject: assunto, htmlContent: html, textContent: texto, tags: [tag] }) });
-  if (!r.ok) { const e = new Error('Brevo recusou o envio'); e.name = 'ErroBrevo'; (e as Error & { status?: number }).status = r.status; throw e; }
+  if (!r.ok) { const e = new Error('Brevo recusou o envio'); e.name = 'ErroBrevo'; const x = e as Error & { status?: number; detalhe?: string }; x.status = r.status; x.detalhe = String((await r.json().catch(() => ({}))).message || ''); throw e; }
 }
 
 Deno.serve((req: Request) => executar(req, { projeto: PROJETO, segredo: Deno.env.get('CRON_SEGREDO') || '', provedor: !!(chave && remetente), hoje: hojeBrasilia(), db, enviar, pausa: (ms: number) => new Promise(r => setTimeout(r, ms)) }));

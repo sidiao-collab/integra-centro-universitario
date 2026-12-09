@@ -102,3 +102,13 @@ test('falha ao ler os dados: 500 com o nome do erro, sem e-mails e sem enviar na
   const antes = console.error; console.error = () => {}; const r = await chamar(deps); console.error = antes;
   assert.equal(r.status, 500); assert.match((await r.json()).detalhe, /42501/); assert.equal(chamadas.enviados.length, 0);
 });
+
+test('envio de teste: uma mensagem de exemplo para um endereço, sem ler dados nem registrar; erro do provedor é explicado', async () => {
+  const { deps, chamadas } = montar(); deps.db.destinatarios = async () => { throw new Error('não deveria ler dados'); };
+  const r = await chamar(deps, { teste_para: ' alguem@exemplo.invalid ' }); assert.equal(r.status, 200);
+  assert.equal(chamadas.enviados.length, 1); assert.equal(chamadas.enviados[0].para, 'alguem@exemplo.invalid'); assert.match(chamadas.enviados[0].assunto, /^\[TESTE\] /); assert.ok(!chamadas.enviados[0].texto.includes('Tarefa do NUPEEX'));
+  assert.equal(chamadas.reservas.length, 0); assert.equal((await chamar(deps, { teste_para: 'nao-e-email' })).status, 400); assert.equal((await chamar(montar({ provedor: false }).deps, { teste_para: 'a@exemplo.invalid' })).status, 503);
+  const recusa = montar(); recusa.deps.enviar = async () => { const e = new Error('x'); e.name = 'ErroBrevo'; e.status = 400; e.detalhe = 'Sender not valid'; throw e; };
+  const antes = console.error; console.error = () => {}; const f = await chamar(recusa.deps, { teste_para: 'a@exemplo.invalid' }); console.error = antes;
+  assert.deepEqual(await f.json(), { erro: 'O provedor recusou o envio.', status: 400, detalhe: 'Sender not valid' });
+});

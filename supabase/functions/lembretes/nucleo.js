@@ -15,6 +15,15 @@ export async function executar(req, deps) {
   let corpo = {}; try { corpo = await req.json(); } catch { /* corpo vazio = lembrete do dia */ }
   const tipo = corpo.tipo === 'semana' ? 'semana' : 'dia', simular = corpo.simular === true;
   if (!simular && !deps.provedor) return resp(503, { erro: 'Lembretes ainda não ativados.' });
+  // Teste de envio: UMA mensagem de exemplo (sem dados reais) para UM endereço. Não lê dados, não reserva, não registra.
+  if (typeof corpo.teste_para === 'string') {
+    const para = corpo.teste_para.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para)) return resp(400, { erro: 'Endereço inválido.' });
+    if (!deps.provedor) return resp(503, { erro: 'Lembretes ainda não ativados.' });
+    const m = montarDia([{ grupo: 'vencido', id: 'TESTE-1', titulo: 'Mensagem de teste do sistema: nenhuma tarefa real' }]);
+    try { await deps.enviar({ para, assunto: '[TESTE] ' + m.assunto, html: m.html, texto: m.texto, tag: 'lembretes-teste' }); return resp(200, { teste: true, enviado: true }); }
+    catch (e) { console.error('lembretes: falha no teste', e?.name, e?.status); return resp(502, { erro: 'O provedor recusou o envio.', status: e?.status ?? null, detalhe: String(e?.detalhe || '').slice(0, 200) }); }
+  }
   if ([0, 6].includes(diaDaSemana(deps.hoje))) return resp(200, { tipo, ignorado: 'fim de semana', enviados: 0 });
 
   let destinatarios, cartoes, evidencias, requisitos, cursos, perfis;
