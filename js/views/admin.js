@@ -123,7 +123,7 @@ const camposFonte = [
 function acessos(app, main) {
   const b = app.backend, perfis = app.store.lista('perfis'), cargo = id => app.store.get('perfis', id)?.cargo || id;
   const linkDe = cod => `${b.urlRetorno()}?convite=${cod}`;
-  const msgDe = (cod, pid) => `Faculdade Integra | Preparação para Centro Universitário\n\nVocê foi convidado(a) a acessar o sistema como ${cargo(pid)}.\n\n1. Abra: ${linkDe(cod)}\n2. Preencha nome, e-mail e crie a sua senha.\n3. Pronto: o acesso é liberado na hora.\n\nCódigo do convite: ${cod} (vale para uma pessoa, por 14 dias).`;
+  const msgDe = (cod, pid) => `Faculdade Integra | Preparação para a visita de recredenciamento\n\nVocê foi convidado(a) a acessar o sistema como ${cargo(pid)}.\n\n1. Abra: ${linkDe(cod)}\n2. Preencha nome, e-mail e crie a sua senha.\n3. Pronto: o acesso é liberado na hora.\n\nCódigo do convite: ${cod} (vale para uma pessoa, por 14 dias).`;
   const erro = e => toast(e.message, 'erro');
   async function pendentes() {
     const alvo = $('#ac-pend', main); if (!alvo) return;

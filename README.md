@@ -1,4 +1,4 @@
-# Faculdade Integra | Preparação para Centro Universitário
+# Faculdade Integra | Preparação para a visita de recredenciamento
 
 Painel colaborativo da Coordenação Acadêmica, da Direção e do Procurador Institucional (PI) para preparar a
 transformação da Faculdade Integra (Caldas Novas/GO, e-MEC 22592) em centro universitário, com meta de gestão de

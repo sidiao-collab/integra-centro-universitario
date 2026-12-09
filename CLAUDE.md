@@ -1,4 +1,4 @@
-# Faculdade Integra · Preparação para Centro Universitário
+# Faculdade Integra · Preparação para a visita de recredenciamento
 
 Sistema web estático (HTML/CSS/ES modules, sem build) publicado no GitHub Pages, com modo de equipe no Supabase.
 Público: Coordenação Acadêmica, Direção, PI, coordenações de curso e setores. Idioma: **pt-BR sempre**. Uso principal: **celular**.

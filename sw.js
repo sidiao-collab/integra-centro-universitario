@@ -2,7 +2,7 @@
 // Regras: (1) só trata GET do próprio site; Supabase, esm.sh e qualquer outro endereço passam direto, sem cache;
 // (2) rede primeiro, cache só se a rede falhar, para uma publicação nova valer na hora e nunca se servir código velho com internet;
 // (3) dados da equipe nunca são guardados aqui: sem conexão o sistema avisa em vez de mostrar informação desatualizada.
-const VERSAO = 'integra-cu-v3';
+const VERSAO = 'integra-cu-v4';
 const BASICO = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'css/marca.css', 'css/app.css', 'js/main.js', 'js/antiframe.js', 'js/config.js', 'assets/icone-192.png', 'assets/logo-integra.png'];
 
 self.addEventListener('install', e => {

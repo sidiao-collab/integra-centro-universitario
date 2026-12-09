@@ -1,4 +1,4 @@
-// Base inicial do projeto "Faculdade Integra | Preparação para Centro Universitário".
+// Base inicial do projeto "Faculdade Integra | Preparação para a visita de recredenciamento".
 // Contém apenas catálogo de planejamento: nenhum nome de pessoa, documento restrito ou dado pessoal.
 // Data de corte da consulta às fontes: 02/12/2026.
 import { INDICADORES_2017, VERSAO_IAIE } from './iaie-2017.js';
@@ -412,7 +412,7 @@ export const AGENDA = {
 };
 
 export const META = {
-  id: 'meta', projeto: 'Faculdade Integra | Preparação para Centro Universitário', ies: 'Faculdade Integra — Faculdades Integradas da América do Sul', municipio: 'Caldas Novas/GO', emec: '22592',
+  id: 'meta', projeto: 'Faculdade Integra | Preparação para a visita de recredenciamento', ies: 'Faculdade Integra — Faculdades Integradas da América do Sul', municipio: 'Caldas Novas/GO', emec: '22592',
   dataBase: C, dataCorteFontes: C, metaCI: 5, versaoInstrumento: 'iaie-2017', versaoInstrumentoConfirmada: false,
   situacaoProcesso: 'em_verificacao', processo: { numero: '', fase: '', formulario: '', prazos: '' },
   regras: { segregacaoCriticos: true }, catalogoRevisadoPor: null, schema: 1,

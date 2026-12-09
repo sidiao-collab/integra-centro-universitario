@@ -135,7 +135,7 @@ function render() {
   cabecalho();
   try { main.innerHTML = `<h1 class="sr">${esc(ROTULO[app.aba])}</h1>` + subabas() + (v.semFaixa ? '' : faixaRecomendacao(app) + checklist.faixaProgresso(app)) + v.render(app); v.depois?.(app, main); }
   catch (e) { console.error(e); main.innerHTML = `<div class="painel erro"><h2>Não foi possível montar esta tela</h2><p>${esc(e.message)}</p><p>Seus dados não foram alterados. Exporte o projeto em Relatórios e avise o administrador.</p></div>`; }
-  document.title = `${ROTULO[app.aba]} · Faculdade Integra | Preparação para Centro Universitário`;
+  document.title = `${ROTULO[app.aba]} · Faculdade Integra | Preparação para a visita de recredenciamento`;
   scrollTo(0, y);
 }
 

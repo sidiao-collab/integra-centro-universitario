@@ -2,7 +2,7 @@
   "name": "integra-centro-universitario",
   "private": true,
   "type": "module",
-  "description": "Faculdade Integra | Preparação para Centro Universitário — painel colaborativo (HTML/CSS/JS estático + Supabase opcional)",
+  "description": "Faculdade Integra | Preparação para a visita de recredenciamento — painel colaborativo (HTML/CSS/JS estático + Supabase opcional)",
   "scripts": {
     "servir": "python3 -m http.server 8080",
     "teste": "node --test tests/logica.test.mjs tests/modelos.test.mjs tests/lembretes.test.mjs tests/drive.test.mjs tests/selo.test.mjs",
