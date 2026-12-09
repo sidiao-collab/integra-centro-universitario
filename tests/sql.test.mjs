@@ -588,3 +588,14 @@ test('SQL 26. 0020: painel dos avaliadores devolve só contagens por indicador, 
     assert.equal((await db.query('select * from public.painel_avaliadores($1)', ['outro-projeto'])).rows.length, 0);
   } finally { await db.exec('reset role'); }
 });
+
+test('SQL 27. 0021: o cargo NAD passa a NAP (Núcleo de Apoio Psicopedagógico), só no nome, sem gerar aviso e idempotente', async () => {
+  await db.query(`insert into public.registros (projeto, col, id, dados) values ($1, 'perfis', 'nad', '{"id":"nad","cargo":"Núcleo de Apoio ao Discente (NAD)","papel":"executor"}'::jsonb) on conflict (projeto, col, id) do update set dados = excluded.dados`, [P]);
+  const fila = async () => (await db.query(`select count(*)::int n from public.avisos_fila`)).rows[0].n, antes = await fila();
+  await db.exec(sql('0021_nap_nome.sql'));
+  const v1 = (await db.query(`select versao from public.registros where col='perfis' and id='nad'`)).rows[0].versao;
+  await db.exec(sql('0021_nap_nome.sql'));
+  const r = (await db.query(`select dados, versao from public.registros where col='perfis' and id='nad'`)).rows[0];
+  assert.deepEqual([r.dados.cargo, r.dados.papel], ['Núcleo de Apoio Psicopedagógico (NAP)', 'executor']);
+  assert.equal(r.versao, v1, 'a segunda execução não muda nada'); assert.equal(await fila(), antes);
+});

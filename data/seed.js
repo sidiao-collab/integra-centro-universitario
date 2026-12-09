@@ -26,7 +26,7 @@ export const PERFIS = [
   P('consup', 'Secretaria do CONSUP', 'executor'),
   P('secretaria', 'Secretaria Acadêmica', 'executor', ['*']),
   P('nupeex', 'NUPEEX (pesquisa, estágio e extensão)', 'executor', ['*']),
-  P('nad', 'Núcleo de Apoio ao Discente (NAD)', 'executor'),
+  P('nad', 'Núcleo de Apoio Psicopedagógico (NAP)', 'executor'),
   P('pessoas', 'Gestão de Pessoas', 'executor'),
   P('biblioteca', 'Biblioteca', 'executor'),
   P('ti', 'Tecnologia da Informação', 'executor'),
