@@ -571,6 +571,22 @@ await caso('menu da gestão: cinco destinos; as demais telas ficam em "Mais" e c
   await pg.screenshot({ path: join(SAIDA, 'celular-menu-gestao.png') }); await cx.close();
 });
 
+await caso('tarefas em foco: começa só com o que pede atenção; "Ver todas" e qualquer filtro mostram o plano inteiro', async () => {
+  const cx = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await cx.newPage());
+  await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');
+  const total = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado).length);
+  const foco = await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && (c.critico || c.fase !== 'planejar' || c.bloqueio || c.evidencias.length)).length);
+  assert.ok(foco > 0 && foco < total, `foco ${foco} de ${total}`);
+  await pg.goto(BASE + '#/kanban'); await pg.waitForSelector('.quadro');
+  assert.match(await pg.locator('h2:has-text("Tarefas em foco")').innerText(), new RegExp(`${foco} de ${total}`));
+  assert.equal(await pg.locator('.coluna[data-fase="planejar"] .cont').first().innerText(), String(foco - await pg.evaluate(() => globalThis.__app.store.lista('cartoes').filter(c => !c.arquivado && c.fase !== 'planejar').length)));
+  await pg.getByRole('link', { name: /Ver todas/ }).click(); await pg.waitForSelector('h2:has-text("Tarefas") small:has-text("cartões")');
+  assert.equal(await pg.locator('.coluna[data-fase="planejar"] .cont').first().innerText(), String(total));
+  await pg.getByRole('link', { name: 'Voltar ao foco' }).click(); await pg.waitForSelector('h2:has-text("Tarefas em foco")');
+  await pg.goto(BASE + '#/kanban?q=PLN-1'); await pg.waitForSelector('.quadro'); assert.equal(await pg.locator('h2:has-text("em foco")').count(), 0, 'com filtro, sem foco');
+  await cx.close();
+});
+
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');

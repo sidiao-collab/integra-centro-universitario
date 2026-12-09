@@ -12,6 +12,9 @@ const LIMITE_COLUNA = 12; // as mais prioritárias primeiro; o restante sob dema
 const VAZIO = { planejar: 'Nada a planejar neste filtro.', fazer: 'Nada na fila. Tarefas com evidência enviada pulam direto para "Em execução".', execucao: 'Nada em execução. Enviar a primeira evidência inicia a tarefa.', validacao: 'Nada aguardando aprovação.', concluido: 'Nenhuma entrega aprovada ainda.' };
 const TIPOS = { acao: 'Ação', indicador: 'Indicador', curso_regulatorio: 'Curso · regulatório', curso_academico: 'Curso · acadêmico', frente: 'Frente', requisito: 'Requisito', planilha: 'Planilha da visita', prioritario: 'Prioritário', pendencia: 'Depende da instituição' };
 
+/** "Em foco": o que pede atenção agora. As demais tarefas são o plano de trabalho e aparecem em "Ver todas". */
+export const emFoco = c => !!c.critico || c.fase !== 'planejar' || !!c.bloqueio || c.evidencias.length > 0;
+
 export function filtrarCartoes(app, f = app.params) {
   const hoje = hojeISO(), eu = app.perfil()?.id;
   return app.store.lista('cartoes').filter(c => {
@@ -52,14 +55,15 @@ function cartaoHTML(app, c) {
 }
 
 export function render(app) {
-  const f = app.params, lista = filtrarCartoes(app), p = app.perfil();
+  const f = app.params, todas = filtrarCartoes(app), p = app.perfil();
   const sel = (nome, opts, rot) => `<label>${rot} <select name="${nome}" data-ac="filtro">${opts.map(([v, l]) => `<option value="${esc(v)}"${(f[nome] || '') === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const ROT = { meu: 'Minhas', curso: 'Curso', eixo: 'Eixo', ind: 'Indicador', resp: 'Responsável', fase: 'Etapa', risco: 'Risco', prazo: 'Prazo', lacuna: 'Lacuna', tipo: 'Tipo', bloq: 'Bloqueados', direcao: 'Aguardando Direção', arq: 'Arquivados', req: 'Requisito', q: 'Texto' };
   const ativos = Object.entries(f).filter(([k]) => ROT[k]), nFiltros = ativos.length;
+  const foco = nFiltros === 0 && f.todas !== '1', lista = foco ? todas.filter(emFoco) : todas; // com qualquer filtro, a pessoa procura algo específico: mostra tudo que casa
   const valor = (k, v) => k === 'curso' ? (app.store.get('cursos', v)?.nome || v) : k === 'resp' ? app.cargo(v) : k === 'fase' ? ROTULO_FASE[v] : k === 'tipo' ? TIPOS[v] : ['meu', 'bloq', 'direcao', 'arq'].includes(k) ? '' : v;
   const sem = k => { const r = { ...f }; delete r[k]; return app.link('kanban', r); };
   const et = FASES.some(x => x[0] === f.et) ? f.et : (FASES.find(([id]) => lista.some(c => c.fase === id)) || FASES[0])[0];
-  return `<section class="painel"><div class="linha-titulo"><h2>${f.meu ? 'Minhas entregas' : 'Kanban'} <small>(${lista.length} ${lista.length === 1 ? 'cartão' : 'cartões'})</small></h2>
+  return `<section class="painel"><div class="linha-titulo"><h2>${f.meu ? 'Minhas entregas' : foco ? 'Tarefas em foco' : 'Tarefas'} <small>(${foco ? `${lista.length} de ${todas.length}` : `${lista.length} ${lista.length === 1 ? 'cartão' : 'cartões'}`})</small></h2>
       <div>${ehGestor(p) ? '<button class="btn primario" data-a="novo-cartao">+ Novo cartão</button>' : ''}</div></div>
     <div class="filtros">
       <label class="f-check"><input type="checkbox" name="meu" data-ac="filtro"${f.meu ? ' checked' : ''}> Só as minhas</label>
@@ -79,6 +83,7 @@ export function render(app) {
       <label class="f-check"><input type="checkbox" name="direcao" data-ac="filtro"${f.direcao ? ' checked' : ''}> Aguardando Direção</label>
       <label class="f-check"><input type="checkbox" name="arq" data-ac="filtro"${f.arq ? ' checked' : ''}> Arquivados</label>
     </div></details>
+    ${foco ? `<p class="nota">Em foco: tarefas críticas, em andamento, bloqueadas ou com evidência. As outras ${todas.length - lista.length} são o plano de trabalho. <a class="btn mini" href="${app.link('kanban', { ...f, todas: '1' })}">Ver todas (${todas.length})</a></p>` : f.todas === '1' && nFiltros === 0 ? `<p class="nota"><a class="btn mini" href="${sem('todas')}">Voltar ao foco</a></p>` : ''}
     <p class="nota so-desk">Teclado: Tab alcança o cartão; Enter abre; Shift+→ e Shift+← movem uma etapa.</p>
   </section>
   <nav class="etapas so-cel" aria-label="Etapa exibida">${FASES.map(([id, rot]) => `<a href="${app.link('kanban', { ...f, et: id })}" class="etapa${id === et ? ' ativa' : ''}"${id === et ? ' aria-current="true"' : ''}>${rot} <span class="cont">${lista.filter(c => c.fase === id).length}</span></a>`).join('')}</nav>

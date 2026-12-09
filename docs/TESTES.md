@@ -140,6 +140,8 @@ Lógica e modelos 33/33 (`tests/modelos.test.mjs`), interface 24/24.
 
 Interface 25/25. Caso novo: a visão completa mostra Hoje, Painel, Tarefas, Evidências e Mais (desktop e barra inferior do celular); "Mais" abre as oito telas de apoio e fica marcado quando uma delas está aberta. Conferido por captura de tela em 1280 px e 390 px.
 
+Interface 26/26 com o caso "tarefas em foco": a tela abre com 42 de 136 tarefas (críticas, em andamento, bloqueadas ou com evidência); "Ver todas" mostra as 136; "Voltar ao foco" restaura; qualquer filtro mostra tudo que casa.
+
 **Não exercitado:** teste de uso com pessoas reais (a auditoria recomenda 3 a 5 pessoas, 15 minutos). O Manual do Usuario em PDF ainda cita os nomes antigos das abas.
 
 ## Não executados

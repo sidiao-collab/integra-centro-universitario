@@ -53,6 +53,7 @@ Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
 - Acesso por e-mail e senha; cadastro por convite (código) ou aprovação do administrador. Sem envio de e-mail.
 - Entrega em um passo: título + anexo (ou link) → tarefa vai para aprovação; aprovar aceita as evidências junto.
 - Menu da gestão (visão completa): cinco destinos (Hoje, Painel, Tarefas, Evidências, Mais); Checklist, Elegibilidade, Indicadores, Cursos, Agenda, Relatórios, Administração e Ajuda ficam em "Mais" (`SECUNDARIAS` em `js/main.js`). Quem só entrega continua com 3 a 4 itens.
+- Tarefas (Kanban) abre "em foco": críticas, em andamento, bloqueadas ou com evidência (42 de 136 na carga inicial). Qualquer filtro, ou "Ver todas" (`?todas=1`), mostra o plano inteiro. Regra em `emFoco`, `js/views/kanban.js`.
 - Aprovar e devolver direto da tela Hoje; cartão de tarefa com o essencial e o resto em "Mais detalhes".
 - **Não exercitado no Supabase real**: upload e abertura de anexos (Storage) e senha provisória. Convite e aprovação: uso parcial.
 - No modo de equipe a pessoa não vê as evidências restritas dos outros: nunca gerar identificador sequencial a partir da lista visível.
