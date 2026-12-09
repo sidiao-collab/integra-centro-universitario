@@ -503,6 +503,35 @@ await caso('modo de equipe (serviço simulado): painel do administrador, anexo n
   await c7.close();
 });
 
+await caso('assistente de IA: aparece só se ligado e fora do perfil leitor; resposta escapada, com aviso; erro do servidor é mostrado', async () => {
+  const { baseInicial } = await import('../data/seed.js');
+  const base = baseInicial(), linhas = Object.keys(base).filter(c => c !== 'historico').flatMap(col => base[col].map(({ id, v, ...dados }) => ({ col, id, dados: { ...dados, id }, versao: 1 })));
+  const abrir = async (ligado, papel) => {
+    const cx = await nav.newContext({ viewport: { width: 390, height: 800 } }); const pg = vigiar(await cx.newPage());
+    await cx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `export const CONFIG = { modo: 'equipe', supabaseUrl: 'https://exemplo.supabase.co', supabaseAnonKey: 'chave-publicavel-de-teste', projeto: 'integra-cu', assistente: ${ligado} };` }));
+    await cx.route('https://esm.sh/**', r => r.fulfill({ contentType: 'text/javascript', body: `
+      const LINHAS=${JSON.stringify(linhas)};
+      const cadeia=t=>{const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q,range:()=>q,maybeSingle:async()=>({data:t==='membros'?{perfil_id:'admin_inst',papel:'${papel}',cursos:['*'],ativo:true}:null,error:null}),then:ok=>ok({data:t==='registros'?LINHAS:[],error:null})};return q;};
+      export const createClient=()=>({from:cadeia,channel:()=>({on(){return this},subscribe(){return this}}),rpc:async()=>({data:null,error:null}),
+        auth:{getSession:async()=>({data:{session:{access_token:'token-de-teste',user:{id:'u-adm',email:'adm@exemplo.invalid',user_metadata:{}}}}}),signOut:async()=>({})}});` }));
+    await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await pg.evaluate(() => globalThis.__app.abrirCartao('PLN-05')); await pg.waitForSelector('dialog[open]');
+    return { cx, pg };
+  };
+  let { cx, pg } = await abrir(false, 'admin'); assert.equal(await pg.locator('.assistente').count(), 0, 'desligado: sem botões'); await cx.close();
+  ({ cx, pg } = await abrir(true, 'leitor')); assert.equal(await pg.locator('.assistente').count(), 0, 'leitor: sem botões'); await cx.close();
+  ({ cx, pg } = await abrir(true, 'admin')); const chamadas = [];
+  await cx.route('https://exemplo.supabase.co/functions/v1/assistente', async r => { const rq = r.request(); chamadas.push({ auth: rq.headers().authorization, apikey: rq.headers().apikey, corpo: rq.postDataJSON() });
+    if (chamadas.length === 1) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ texto: 'Passo 1\n<img src=x onerror=window.__xss=1>', aviso: 'Rascunho gerado por IA: confira antes de usar.' }) });
+    return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ erro: 'Você chegou ao limite de 20 pedidos por dia. Tente amanhã.' }) }); });
+  await pg.getByRole('button', { name: 'Explicar o que entregar' }).click(); await pg.waitForSelector('.ia-texto');
+  assert.match(await pg.locator('.ia-saida').innerText(), /Passo 1[\s\S]*<img src=x[\s\S]*Rascunho gerado por IA/); assert.equal(await pg.locator('.ia-saida img').count(), 0); assert.equal(await pg.evaluate(() => window.__xss), undefined);
+  assert.deepEqual(chamadas[0], { auth: 'Bearer token-de-teste', apikey: 'chave-publicavel-de-teste', corpo: { acao: 'explicar', cartaoId: 'PLN-05' } });
+  await pg.getByRole('button', { name: 'Rascunhar o documento' }).click(); await pg.waitForFunction(() => /limite de 20/.test(document.querySelector('.ia-saida').textContent));
+  for (let i = errosJS.length - 1; i >= 0; i--) if (/status of 429/.test(errosJS[i])) errosJS.splice(i, 1); // o 429 é o caso simulado
+  assert.equal(await pg.locator('[data-ak="ia"]').first().isDisabled(), false, 'botões voltam a funcionar'); assert.equal(chamadas[1].corpo.acao, 'rascunhar');
+  assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sem rolagem lateral'); await cx.close();
+});
+
 await caso('aprovar e devolver direto da tela Hoje, no celular; o cartão aberto mostra o essencial e guarda o resto', async () => {
   const c8 = await nav.newContext({ viewport: { width: 1280, height: 900 } }); const pg = vigiar(await c8.newPage());
   await pg.goto(BASE + '#/hoje'); await pg.waitForSelector('.hoje-topo'); await como(pg, 'coord_acad'); await pg.waitForFunction(() => globalThis.__app.perfil().id === 'coord_acad');

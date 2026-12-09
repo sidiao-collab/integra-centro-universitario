@@ -7,6 +7,7 @@
     "servir": "python3 -m http.server 8080",
     "teste": "node --test tests/logica.test.mjs",
     "teste:sql": "node --test tests/sql.test.mjs",
+    "teste:assistente": "node --test tests/assistente.test.mjs",
     "teste:interface": "node tests/interface.e2e.mjs",
     "arquivo-unico": "node tools/gerar-arquivo-unico.mjs"
   },

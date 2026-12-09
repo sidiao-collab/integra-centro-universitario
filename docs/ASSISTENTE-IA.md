@@ -1,16 +1,25 @@
-# Assistente de IA: proposta de desenho (não implantado)
+# Assistente de IA: desenho e estado da implantação
 
-Situação em 08/12/2026: **proposta para decisão**. Nada foi criado no Supabase, nenhuma chave existe e o site não chama IA.
+**Situação em 09/12/2026: implantado e aguardando a chave.** A migração `0005` e a função `assistente` estão no Supabase do projeto, mas
+**não há chave da IA gravada** (a função responde 503 "Assistente ainda não ativado") e o site está com `assistente: false` em `js/config.js`.
+A versão 1 foi implantada por ordem do usuário; a decisão de LGPD da seção 8 **continua pendente do Jurídico/DPO**.
 
-## 1. O que faz na primeira versão
+**Como ligar (só o responsável, nunca no chat nem no repositório):**
+1. Criar no Console da Anthropic um workspace próprio, com teto mensal, e uma chave dele.
+2. Gravar a chave em Supabase › Edge Functions › Secrets como `ANTHROPIC_API_KEY`.
+3. Testar uma chamada real no cartão. A chamada ao modelo, o parâmetro `fallbacks` e o beta `server-side-fallback-2026-07-01` **ainda não foram exercitados com a API de verdade**; se falharem, ajuste `supabase/functions/assistente/index.ts` e publique de novo (`supabase functions deploy assistente --no-verify-jwt`).
+4. Trocar `assistente: false` por `true` em `js/config.js` e publicar o site.
 
-Três botões dentro da tarefa, sem conversa aberta:
+**Código:** `supabase/functions/assistente/` (`pedido.js` monta o pedido e remove CPF, e-mail e telefone; `nucleo.js` tem a lógica testável; `index.ts` liga ao Deno, ao SDK e ao Supabase) e `supabase/migrations/0005_assistente_ia.sql`. Testes: `npm run teste:assistente`, SQL 11 e o caso do assistente na interface.
+
+## 1. O que faz na versão 1 (implantada)
+
+Dois botões dentro da tarefa, **sem campo de texto livre e sem conversa aberta** ("Conferir antes de enviar" ficou para depois):
 
 | Botão | Entra | Sai |
 |---|---|---|
 | Explicar o que entregar | texto da tarefa | passos em linguagem simples |
 | Rascunhar o documento | texto da tarefa | esqueleto com campos em branco para preencher |
-| Conferir antes de enviar | texto da tarefa + descrição curta digitada pela pessoa | o que parece faltar frente ao critério de aceite |
 
 **O que nunca faz:** aprovar, concluir, atribuir nota, marcar requisito, estimar chance de deferimento, gravar qualquer
 registro ou ler anexo. A resposta aparece na tela marcada como "rascunho gerado por IA: confira antes de usar".
@@ -35,7 +44,7 @@ Navegador ──(token do usuário + { acao, cartaoId, texto? })──▶ Edge F
 - O texto da tarefa e o digitado são tratados como dado, não como instrução ao modelo.
 
 **Campos que podem sair:** código, título, descrição, entrega pedida, critério de aceite, subtarefas, códigos de indicador
-e requisito e a síntese do catálogo.
+e requisito. **Sem a síntese do catálogo** (só os códigos). CPF, e-mail e telefone no texto são trocados por "[removido]" antes do envio.
 
 **Campos que nunca saem:** nomes e designações, e-mails, comentários, decisões, evidências (título, link ou arquivo),
 histórico, respostas de pessoas e qualquer coisa do Storage.
@@ -102,7 +111,7 @@ Fontes técnicas (conferidas em 08/12/2026):
 
 ## 7. O que a implantação vai exigir
 
-1. **SQL no Supabase** (futura `0005`): tabela `ia_usos` e função que conta o limite diário, ambas fechadas para `anon`.
+1. **SQL no Supabase** (`0005`, **já aplicada** em 09/12/2026): tabela `ia_usos` e função que conta o limite diário, ambas fechadas para `anon`.
 2. Publicar a Edge Function e gravar o segredo.
 3. Os botões no cartão, escondidos enquanto a função não responder.
 4. Testes: leitor e conta sem designação recusados; campos proibidos nunca no pedido; filtro de dado pessoal; limite diário.
@@ -111,4 +120,4 @@ Fontes técnicas (conferidas em 08/12/2026):
 
 - [ ] A instituição aceita processamento fora do Brasil para texto de planejamento, sem dado pessoal?
 - [ ] Quem paga, quem guarda a chave e qual o teto mensal?
-- [ ] Começar sem campo de texto livre (recomendado)?
+- [x] Começar sem campo de texto livre (decidido: v1 sem texto livre).

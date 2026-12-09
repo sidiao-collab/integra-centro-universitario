@@ -23,6 +23,7 @@ await db.exec(`
 await db.exec(sql('0001_esquema.sql'));
 await db.exec(sql('0002_regras.sql'));
 await db.exec(sql('0004_cadastro_convites.sql')); await db.exec(sql('0004_cadastro_convites.sql')); // idempotente
+await db.exec(sql('0005_assistente_ia.sql')); await db.exec(sql('0005_assistente_ia.sql')); // idempotente
 await db.exec(`
   insert into auth.users (id, email) values ${Object.entries(U).map(([k, id]) => `('${id}', '${k}@teste.invalid')`).join(',')};
   insert into public.projetos (id, nome) values ('${P}', 'Projeto de teste');
@@ -204,4 +205,22 @@ test('SQL 10. número repetido de evidência é recusado, mesmo para quem não e
   await assert.rejects(lote(U.enf, [op('evidencias', ev, 0, 'envio de evidência')]), /CONFLITO:evidencias:EV-0001/);
   // um arquivo enviado nessa pasta ficaria legível para a dona do número
   assert.equal(await como(U.odo, async () => (await db.query(`select app.pode_ler_anexo('${P}/EV-0001/da-enfermagem.pdf') as ok`)).rows[0].ok), true);
+});
+
+
+test('SQL 11. assistente de IA: leitor e quem não é membro são recusados; limite de 20 por dia; tabela fechada; só se conclui o próprio uso', async () => {
+  const rpc = (uid, q, par = []) => como(uid, async () => (await db.query(q, par)).rows);
+  await assert.rejects(rpc(U.leitor, `select public.ia_reservar($1,'explicar','PLN-01')`, [P]), /leitura não usa/);
+  await assert.rejects(rpc('00000000-0000-4000-8000-0000000000a3', `select public.ia_reservar($1,'explicar','PLN-01')`, [P]), /sem designação/); // conta recusada no teste 8
+  await assert.rejects(rpc(U.odo, `select public.ia_reservar($1,'conversar','PLN-01')`, [P]), /Ação inválida/);
+  const id = (await rpc(U.odo, `select public.ia_reservar($1,'explicar','PLN-01') as id`, [P]))[0].id;
+  await assert.rejects(rpc(U.odo, `select * from public.ia_usos`), /permission denied/);
+  await rpc(U.enf, `select public.ia_concluir($1, 999, 999)`, [id]);
+  assert.equal((await db.query(`select tokens_entrada from public.ia_usos where id=$1`, [id])).rows[0].tokens_entrada, null, 'outra pessoa não altera o uso alheio');
+  await rpc(U.odo, `select public.ia_concluir($1, 1200, 300)`, [id]);
+  assert.deepEqual((await db.query(`select tokens_entrada e, tokens_saida s from public.ia_usos where id=$1`, [id])).rows[0], { e: 1200, s: 300 });
+  for (let i = 0; i < 19; i++) await rpc(U.odo, `select public.ia_reservar($1,'rascunhar','PLN-02')`, [P]);
+  await assert.rejects(rpc(U.odo, `select public.ia_reservar($1,'explicar','PLN-01')`, [P]), /NEGADO:LIMITE/);
+  await rpc(U.enf, `select public.ia_reservar($1,'explicar','PLN-01')`, [P]); // o limite é por pessoa
+  assert.ok(!JSON.stringify((await db.query(`select * from public.ia_usos`)).rows).match(/texto|resposta/i), 'nenhum conteúdo é guardado');
 });

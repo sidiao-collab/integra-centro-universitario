@@ -12,11 +12,12 @@ Público: Coordenação Acadêmica, Direção, PI, coordenações de curso e set
 npm install                    # pglite, playwright, esbuild (só para testes e arquivo único)
 npm run teste                  # lógica (node --test)
 npm run teste:sql              # regras do banco em PGlite (auth e pgcrypto são dublês)
+npm run teste:assistente       # núcleo da função do assistente de IA, com cliente e modelo falsos
 npm run teste:interface        # Playwright + Chrome; roda sempre no modo local (config.example.js)
 npm run arquivo-unico          # gera integra-arquivo-unico.html (demonstração sem servidor)
 ```
 
-Rode as três suítes antes de publicar. Publicar = commit + push em `main` (o Pages atualiza sozinho).
+Rode as quatro suítes antes de publicar. Publicar = commit + push em `main` (o Pages atualiza sozinho).
 
 ## Mapa
 
@@ -24,7 +25,8 @@ Rode as três suítes antes de publicar. Publicar = commit + push em `main` (o P
 - `data/seed.js` (base inicial: perfis/cargos, requisitos, cursos, tarefas), `data/iaie-2017.js` (50 indicadores)
 - `js/logic/` regras puras: `fluxo.js` (permissões e etapas), `recomendacoes.js` (tela Hoje e automações), `checklist.js`, `elegibilidade.js`, `simulacao.js`, `exemplos.js`
 - `js/views/` telas; `js/main.js` roteamento, login, cadastro; `js/backend-supabase.js` e `js/backend-local.js`
-- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória
+- `supabase/migrations/` 0001 esquema · 0002 regras/RLS · 0003 tempo real e anexos · 0004 cadastro, convites, senha provisória · 0005 assistente de IA (`ia_usos`, limite diário)
+- `supabase/functions/assistente/` função Edge do assistente (publicar com `--no-verify-jwt`; a verificação é feita dentro, com `getUser`)
 - `tests/`, `docs/TESTES.md` (o que foi e o que NÃO foi exercitado), `docs/PENDENCIAS.md`, `docs/Manual-do-Usuario.pdf`
 
 ## Regras que não podem ser quebradas
@@ -44,12 +46,12 @@ Rode as três suítes antes de publicar. Publicar = commit + push em `main` (o P
 admin (superadministrador: tudo, inclusive todas as evidências) · gestor (Coord. Acadêmica/PI) · validador · executor · leitor.
 Administrador e Direção Acadêmica (`dir_acad`) aprovam qualquer entrega.
 
-## Estado em 08/12/2026
+## Estado em 09/12/2026
 
 - Acesso por e-mail e senha; cadastro por convite (código) ou aprovação do administrador. Sem envio de e-mail.
 - Entrega em um passo: título + anexo (ou link) → tarefa vai para aprovação; aprovar aceita as evidências junto.
 - Aprovar e devolver direto da tela Hoje; cartão de tarefa com o essencial e o resto em "Mais detalhes".
 - **Não exercitado no Supabase real**: upload e abertura de anexos (Storage) e senha provisória. Convite e aprovação: uso parcial.
 - No modo de equipe a pessoa não vê as evidências restritas dos outros: nunca gerar identificador sequencial a partir da lista visível.
-- Ideias em aberto: assistente de IA (exige Edge Function com a chave guardada no servidor e decisão sobre LGPD), lembretes por e-mail/WhatsApp.
-- Assistente de IA: proposta em `docs/ASSISTENTE-IA.md`, **não implantada**, aguardando decisões da instituição.
+- Ideias em aberto: lembretes por e-mail/WhatsApp.
+- Assistente de IA (v1: dois botões, sem texto livre): `0005` e a função **estão no Supabase real**, mas **sem chave** (`ANTHROPIC_API_KEY` é gravada só pelo responsável em Edge Functions › Secrets) e `assistente: false` em `js/config.js`. Falta testar uma chamada real ao modelo e a decisão de LGPD (processamento fora do Brasil) do Jurídico. Ver `docs/ASSISTENTE-IA.md`.

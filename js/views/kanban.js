@@ -201,6 +201,7 @@ export function abrirCartao(app, id) {
       ${edita && c.fase !== 'concluido' ? `<button class="btn" data-ak="bloqueio">${c.bloqueio ? 'Registrar desbloqueio' : 'Bloquear'}</button>` : ''}
       ${ehGestor(p) ? `<button class="btn" data-ak="arquivar">${c.arquivado ? 'Desarquivar' : 'Arquivar'}</button>` : ''}
     </div>
+    ${app.backend?.modo === 'equipe' && app.backend.cfg?.assistente === true && p.papel !== 'leitor' ? `<section class="assistente" aria-label="Assistente (rascunho)"><h3>Assistente (rascunho)</h3><div class="f-acoes"><button class="btn" data-ak="ia" data-ia="explicar">Explicar o que entregar</button><button class="btn" data-ak="ia" data-ia="rascunhar">Rascunhar o documento</button></div><div class="ia-saida" aria-live="polite"></div></section>` : ''}
     <details class="mais"><summary>Mais detalhes (vínculos, decisões, comentários${c.comentarios.length ? ': ' + c.comentarios.length : ''})</summary>
     <p class="meta">${chip(TIPOS[c.tipo] || c.tipo)} ${chip(RISCO[c.risco], 'risco-' + c.risco)} ${chip('prioridade ' + c.prioridade)} ${c.decisaoDirecao ? chip('decisão da Direção', '') : ''}</p>
     <dl class="ficha">
@@ -237,6 +238,15 @@ export function abrirCartao(app, id) {
   });
   dl.el.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-ak]'); if (!b) return; const a = b.dataset.ak;
+    if (a === 'ia') {
+      const saida = dl.el.querySelector('.ia-saida'), botoes = dl.el.querySelectorAll('[data-ak="ia"]');
+      botoes.forEach(x => { x.disabled = true; }); saida.textContent = 'Preparando o rascunho…';
+      app.backend.assistente(b.dataset.ia, id).then(r => {
+        saida.replaceChildren(); const t = document.createElement('p'); t.className = 'ia-texto'; t.textContent = r.texto;
+        const av = document.createElement('p'); av.className = 'meta'; av.textContent = r.aviso || 'Rascunho gerado por IA: confira antes de usar.'; saida.append(t, av);
+      }).catch(e => { saida.textContent = e.message; }).finally(() => botoes.forEach(x => { x.disabled = false; }));
+      return;
+    }
     if (a === 'mover') { dl.fechar(); mover(app, id, b.dataset.d); }
     if (a === 'editar') { dl.fechar(); editarCartao(app, c, () => abrirCartao(app, id)); }
     if (a === 'arquivar') salvar({ ...c, arquivado: !c.arquivado }, c.arquivado ? 'desarquivamento' : 'arquivamento', '');

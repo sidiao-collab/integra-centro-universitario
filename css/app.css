@@ -244,3 +244,5 @@ body { padding-bottom: 4.4rem; }
 .entrega { border: 1px solid var(--marca-1-linha, #b9c3df); border-left: .3rem solid var(--marca-1, #011753); border-radius: .5rem; padding: .7rem .85rem; margin: .6rem 0; background: #fff; }
 .entrega p { margin: .2rem 0 .45rem; } .exemplos { margin-top: .4rem; } .exemplos summary { font-weight: 600; cursor: pointer; color: var(--marca-link, #12318a); padding: .35rem 0; }
 .exemplos ul { margin: .3rem 0 .4rem 1.1rem; padding: 0; } .exemplos li { margin: .15rem 0; }
+.assistente { border: 1px dashed var(--marca-1-linha, #b9c3df); border-radius: .5rem; padding: .5rem .85rem; margin: .6rem 0; }
+.ia-texto { white-space: pre-wrap; overflow-wrap: anywhere; margin: .5rem 0; }

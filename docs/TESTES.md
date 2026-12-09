@@ -99,6 +99,19 @@ Lógica 29/29, SQL 10/10, interface 21/21.
 **Continua sem execução no Supabase real, com pessoa logada:** envio e abertura de arquivo no Storage e senha provisória
 (em 08/12/2026 o bucket não tinha arquivo algum e nenhuma senha provisória havia sido definida). Convite já foi usado uma vez.
 
+## Assistente de IA, versão 1 (09/12/2026)
+
+Lógica 29/29, SQL 11/11, assistente 9/9 (`npm run teste:assistente`), interface 22/22.
+
+| O que se verificou | Onde | Resultado |
+|---|---|---|
+| Leitor e quem não é da equipe recusados; ação inválida; limite de 20 pedidos por dia por pessoa; a tabela `ia_usos` não guarda conteúdo e é fechada a `anon` e `authenticated` | SQL 11 | aprovado |
+| 401 sem token, 403, 429, 503 sem chave, 404; campos proibidos (nomes, comentários, decisões, evidências, bloqueio) nunca no pedido; CPF, e-mail e telefone removidos; recusa do modelo; tokens registrados; log só com nome e status do erro | assistente (modelo e Supabase falsos) | aprovado |
+| Botões só com `assistente: true`, no modo de equipe e fora do perfil leitor; resposta como texto escapado, com aviso; erro do servidor mostrado | interface (função simulada) | aprovado |
+| Projeto real, após aplicar a `0005`: `anon` sem execução das funções e sem leitura da tabela; `authenticated` só executa as funções; RLS ligada. Função publicada: sem token 401, ação inválida 400, GET 405, CORS só para o site, sem chave 503 | consultas e `curl` | conferido |
+
+**Não exercitado:** a chamada ao modelo (modelo, `effort`, beta e `fallbacks` do SDK) com a API de verdade, e o caminho completo com uma pessoa logada, porque a chave da IA não está gravada.
+
 ## Não executados
 
 | Item | Motivo | Como executar na instituição |
