@@ -28,7 +28,7 @@ export function zip(arquivos, agora = new Date()) {
 // ---------- WordprocessingML ----------
 // Padrão ABNT (NBR 14724): A4, margens 3/3/2/2 cm, Arial 12, entrelinhas 1,5, parágrafo com recuo de 1,25 cm, texto justificado.
 // Campos de preenchimento (marcadores [preencher], [CONFERIR], [DECIDIR], [CONFIRMAR], [PROPOSTA] e linhas ____) saem em negrito com marca-texto amarelo.
-export const ABNT = { fonte: 'Arial', corpo: 24, tabela: 20, entrelinha: 360, recuo: 709, margens: { topo: 1701, esquerda: 1701, base: 1134, direita: 1134 } };
+export const ABNT = { fonte: 'Arial', corpo: 24, tabela: 20, entrelinha: 480, recuo: 709, margens: { topo: 1701, esquerda: 1701, base: 1134, direita: 1134 } };
 const MARCA = /(\[(?:preencher|conferir|decidir|confirmar|proposta)[^\]]*\]|_{3,})/i;
 const run1 = (t, o = {}, marca = false) => `<w:r><w:rPr>${o.b || marca ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.cor && !marca ? `<w:color w:val="${o.cor}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}${marca ? '<w:highlight w:val="yellow"/>' : ''}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
 const run = (t, o = {}) => (o.semMarca ? [t] : String(t).split(MARCA)).map((x, i) => x === '' ? '' : run1(x, o, !o.semMarca && i % 2 === 1)).join('');

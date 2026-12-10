@@ -40,7 +40,7 @@ test('padrão: cores e fonte vêm da identidade; A4; texto da tarefa escapado; d
   assert.ok(est.includes(`w:fill`) || est.includes(IDENTIDADE.cor)); assert.ok(est.includes(IDENTIDADE.fonte) && est.includes(`w:val="${IDENTIDADE.cor}"`));
   assert.match(doc, /w:pgSz w:w="11906" w:h="16838"/);
   assert.match(doc, /w:pgMar w:top="1701" w:right="1134" w:bottom="1134" w:left="1701"/, 'margens ABNT 3/2/2/3 cm');
-  assert.match(est, /w:ascii="Arial"[\s\S]*w:sz w:val="24"[\s\S]*w:line="360"/, 'Arial 12, entrelinhas 1,5');
+  assert.match(est, /w:ascii="Arial"[\s\S]*w:sz w:val="24"[\s\S]*w:line="480"/, 'Arial 12, entrelinha dupla');
   assert.match(est, /w:styleId="Corpo"[\s\S]*w:firstLine="709"[\s\S]*w:jc w:val="both"/, 'recuo de 1,25 cm e texto justificado');
   assert.match(doc, /w:highlight w:val="yellow"/, 'campos a preencher em destaque');
   assert.match(texto(ler(montarDocx({ blocos: [{ t: 'titulo', texto: 'T' }, { t: 'paragrafos', itens: ['Texto com [CONFERIR: x] e [preencher: data].'] }], codigo: 'X' }, logo))['word/document.xml']), /w:highlight[^>]*\/><\/w:rPr><w:t[^>]*>\[CONFERIR: x\]/, 'marcadores destacados no corpo');
