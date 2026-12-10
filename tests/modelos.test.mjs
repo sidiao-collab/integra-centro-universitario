@@ -30,15 +30,20 @@ test('o .docx é um ZIP íntegro com as partes que o Word exige e o logotipo ori
   const partes = ler(montarDocx(documentoDe('relatorio', cartao, ctx), logo));
   for (const n of ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/styles.xml', 'word/header1.xml', 'word/footer1.xml', 'word/_rels/document.xml.rels', 'word/_rels/header1.xml.rels', 'word/media/logo.png', 'docProps/core.xml']) assert.ok(partes[n], n);
   assert.deepEqual([...partes['word/media/logo.png']], [...logo], 'logotipo sem alteração');
-  assert.match(texto(partes['word/header1.xml']), /r:embed="rIdLogo"[\s\S]*Faculdades Integradas da América do Sul/);
+  assert.match(texto(partes['word/header1.xml']), /r:embed="rIdLogo"[\s\S]*PAGE/, 'logotipo e número da página no cabeçalho (ABNT: canto superior direito)');
   assert.match(texto(partes['word/_rels/header1.xml.rels']), /Id="rIdLogo"[^>]*Target="media\/logo\.png"/, 'o cabeçalho enxerga a imagem');
-  assert.match(texto(partes['word/footer1.xml']), /REL-IND-3\.5 · versão 1\.0 · emitido em 09\/12\/2026[\s\S]*PAGE[\s\S]*NUMPAGES[\s\S]*Não inclua nomes com CPF/);
+  assert.match(texto(partes['word/footer1.xml']), /REL-IND-3\.5 · versão 1\.0 · emitido em 09\/12\/2026[\s\S]*Faculdades Integradas da América do Sul[\s\S]*Não inclua nomes com CPF/);
 });
 
 test('padrão: cores e fonte vêm da identidade; A4; texto da tarefa escapado; dados preenchidos', () => {
   const partes = ler(montarDocx(documentoDe('relatorio', cartao, ctx), logo)), doc = texto(partes['word/document.xml']), est = texto(partes['word/styles.xml']);
   assert.ok(est.includes(`w:fill`) || est.includes(IDENTIDADE.cor)); assert.ok(est.includes(IDENTIDADE.fonte) && est.includes(`w:val="${IDENTIDADE.cor}"`));
   assert.match(doc, /w:pgSz w:w="11906" w:h="16838"/);
+  assert.match(doc, /w:pgMar w:top="1701" w:right="1134" w:bottom="1134" w:left="1701"/, 'margens ABNT 3/2/2/3 cm');
+  assert.match(est, /w:ascii="Arial"[\s\S]*w:sz w:val="24"[\s\S]*w:line="360"/, 'Arial 12, entrelinhas 1,5');
+  assert.match(est, /w:styleId="Corpo"[\s\S]*w:firstLine="709"[\s\S]*w:jc w:val="both"/, 'recuo de 1,25 cm e texto justificado');
+  assert.match(doc, /w:highlight w:val="yellow"/, 'campos a preencher em destaque');
+  assert.match(texto(ler(montarDocx({ blocos: [{ t: 'titulo', texto: 'T' }, { t: 'paragrafos', itens: ['Texto com [CONFERIR: x] e [preencher: data].'] }], codigo: 'X' }, logo))['word/document.xml']), /w:highlight[^>]*\/><\/w:rPr><w:t[^>]*>\[CONFERIR: x\]/, 'marcadores destacados no corpo');
   assert.ok(doc.includes('IND-3.5 · Teste &lt;b&gt;&amp;&quot;') && !doc.includes('<b>'), 'escape');
   assert.match(doc, /Critério de aceite[\s\S]*1\. O que este documento comprova[\s\S]*5\. Melhorias[\s\S]*NUPEEX[\s\S]*Regulamento da extensão[\s\S]*Não envie listas com nome e CPF/);
   assert.ok(doc.includes(`w:fill="${IDENTIDADE.corSuave}"`));
