@@ -231,7 +231,7 @@ function telaAcesso(b, aba = codigoDoLink() ? 'criar' : 'entrar') {
     <div class="f-campo"><label for="ls">Senha</label><input id="ls" type="password" required autocomplete="current-password">
       <label class="f-check"><input type="checkbox" id="ver-senha"> Mostrar a senha</label></div>
     <p class="f-erro" role="alert" hidden></p><div class="f-acoes"><button class="btn primario">Entrar</button></div></form>
-    <p class="nota">Esqueceu a senha? Fale com o administrador do sistema (Coordenação Acadêmica).</p>`}</section>`;
+    <p class="nota">Esqueceu a senha? Fale com o administrador do sistema (Direção Acadêmica).</p>`}</section>`;
   $$('[data-aba]').forEach(x => x.addEventListener('click', () => telaAcesso(b, x.dataset.aba)));
   $('#ver-senha').addEventListener('change', e => { for (const i of ['#ls', '#s1', '#s2']) if ($(i)) $(i).type = e.target.checked ? 'text' : 'password'; });
   const er = $('.f-erro'), falha = (m, foco) => { er.hidden = false; er.textContent = m; foco?.focus(); };
@@ -258,7 +258,7 @@ async function telaPendente(b, email) {
   let aviso = sessionStorage.getItem('integra-cu:aviso-convite') || ''; sessionStorage.removeItem('integra-cu:aviso-convite');
   try { const r = await b.pedirAcesso(); if (r.estado !== 'pendente') return location.reload(); } catch (e) { aviso = aviso || e.message; }
   $('#conteudo').innerHTML = `<section class="painel estreito"><h2>Cadastro aguardando aprovação</h2>
-    <p>Sua conta <strong>${esc(email)}</strong> foi criada. Falta o administrador (Coordenação Acadêmica) aprovar o cadastro e definir o seu cargo. Você pode fechar esta página e voltar depois.</p>
+    <p>Sua conta <strong>${esc(email)}</strong> foi criada. Falta o administrador (Direção Acadêmica) aprovar o cadastro e definir o seu cargo. Você pode fechar esta página e voltar depois.</p>
     ${aviso ? `<p class="f-erro" role="alert">${esc(aviso)}</p>` : ''}
     <div class="f-acoes"><button class="btn primario" id="p-ver">Verificar agora</button><button class="btn" data-a="sair" id="p-sair">Sair</button></div>
     <form id="f-conv" class="formulario"><div class="f-campo"><label for="pk">Tem um código de convite?</label><input id="pk" maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" required></div>

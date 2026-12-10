@@ -9,9 +9,9 @@ export function render(app) {
   return `<section class="painel"><h2>Passo a passo</h2>
     <h3>Se você entrega (coordenações e setores)</h3>
     <ol class="como"><li>Abra <a href="${app.link('hoje')}">Hoje</a>. O primeiro item é o mais urgente.</li><li>Toque em <strong>Enviar evidência</strong> e responda: o que é, de que período, onde está guardado.</li><li>Marque as subtarefas conforme concluir. Na última, a tarefa vai sozinha para quem aprova.</li><li>Se for devolvida, o motivo aparece em Hoje. Corrija e reenvie.</li></ol>
-    <h3>Se você aprova (Direção, CPA, Jurídico, Coordenação Acadêmica)</h3>
+    <h3>Se você aprova (Direção, CPA, Jurídico)</h3>
     <ol class="como"><li>Em <a href="${app.link('hoje')}">Hoje</a>, os itens "Aguardando sua validação" vêm no topo.</li><li>Confira o critério de aceite e as evidências.</li><li>Aprove ou devolva com justificativa. Devolver sem dizer o que falta não é permitido.</li></ol>
-    <h3>Se você coordena o projeto (Coordenação Acadêmica e PI)</h3>
+    <h3>Se você coordena o projeto (Direção Acadêmica e PI)</h3>
     <ol class="como"><li>Hoje mostra os próximos passos do projeto, calculados por regra.</li><li>Quando um requisito tem evidência aceita, o sistema propõe "Atende" e você confirma.</li><li>A pauta da semana e o relatório executivo ficam sempre prontos em Relatórios.</li></ol>
   </section>
   <section class="painel"><h2>O que o sistema faz sozinho</h2>
